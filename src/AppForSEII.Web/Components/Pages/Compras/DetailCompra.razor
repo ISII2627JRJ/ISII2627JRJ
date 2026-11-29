@@ -1,0 +1,112 @@
+@page "/compras/detallecompra"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject IAppForSEIIAPIClient apiservice
+@inject ILogger<DetailCompra> logger
+
+@attribute [Authorize]
+
+<h3>Detalle de la compra</h3>
+
+@if (compra == null)
+{
+    <p id="ErrorsShown">@error</p>
+}
+else
+{
+    @* Datos del cliente y de la compra *@
+    <table class="table table-borderless table-sm" id="DatosCompra">
+        <tr>
+            <th>Nombre</th>
+            <td id="Nombre">@compra.NombreCliente</td>
+        </tr>
+        <tr>
+            <th>Apellidos</th>
+            <td id="Apellidos">@compra.ApellidosCliente</td>
+        </tr>
+        <tr>
+            <th>Dirección</th>
+            <td id="Direccion">@compra.DireccionEnvio</td>
+        </tr>
+        <tr>
+            <th>Teléfono</th>
+            <td id="Telefono">@compra.Telefono</td>
+        </tr>
+        <tr>
+            <th>Fecha de la compra</th>
+            <td id="FechaCompra">@compra.FechaCompra.DateTime.ToString("dd/MM/yyyy HH:mm:ss")</td>
+        </tr>
+        <tr>
+            <th>Método de pago</th>
+            <td id="MetodoPago">@compra.MetodoPago</td>
+        </tr>
+        @* el código de descuento solo se muestra si existe *@
+        @if (compra.CodigoDescuento != null)
+        {
+            <tr>
+                <th>Código de descuento</th>
+                <td id="CodigoDescuento">@compra.CodigoDescuento</td>
+            </tr>
+        }
+    </table>
+
+    <h4>Libros comprados</h4>
+
+    @* Libros comprados *@
+    <table class="table" id="LibrosComprados">
+        <thead>
+            <tr>
+                <th scope="col">Título</th>
+                <th scope="col">Género</th>
+                <th scope="col">Editorial</th>
+                <th scope="col">Precio</th>
+                <th scope="col">Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (CompraItemDTO item in compra.CompraItems)
+            {
+                <tr id="LibroComprado_@item.Titulo">
+                    <td>@item.Titulo</td>
+                    <td>@item.Genero</td>
+                    <td>@item.Editorial</td>
+                    <td>@item.Precio €</td>
+                    <td>@item.Cantidad</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            @*colspan indica que se juntan CUATRO columnas*@
+            <th scope="row" colspan="4" class="text-end">Precio total</th>
+            <td id="PrecioTotal">@compra.PrecioTotal €</td>
+        </tfoot>
+    </table>
+}
+
+@code {
+    //id de la compra que se quiere ver, se pasa en la URL: /compras/detallecompra?CompraID=1
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int CompraID { get; set; }
+
+    private ComprasDetailDTO? compra;
+    private string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            compra = await apiservice.GetDetailsForComprasAsync(CompraID);
+        }
+        catch (ApiException ex)
+        {
+            logger.LogError($"{DateTime.Now} Error: {ex.Message}");
+            compra = null;
+        }
+
+        if (compra == null)
+        {
+            error = $"Error! No existe una compra con id={CompraID}";
+        }
+    }
+}
