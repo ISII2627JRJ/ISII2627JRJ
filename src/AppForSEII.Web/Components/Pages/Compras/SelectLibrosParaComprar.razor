@@ -1,0 +1,203 @@
+@page "/compras/seleccionarlibrosparacomprar"
+@using AppForSEII.Web.API
+@using AppForSEII.Web.Components.Shared
+@using Microsoft.AspNetCore.Authorization
+
+
+@inject ILogger<SelectLibrosParaComprar> logger
+@inject IAppForSEIIAPIClient apiservice
+@inject CompraStateContainer compraState
+@inject NavigationManager navigation
+
+
+@attribute [Authorize]
+
+<h3>Seleccionar libros para comprar</h3>
+<div class="container-fluid">
+    <div class="row">
+        <div class="d-flex justify-content-between">
+            <div><b>Libros seleccionados:</b> @compra.CompraItems.Count</div>
+            <button class="btn btn-primary" id="Comprar" @onclick="@ComprarLibros" disabled="@BotonComprarDesactivado">Comprar libros</button>
+        </div>
+    </div>
+
+    <div class="row">
+        <button class="btn btn-outline-primary" id="mostrarCarrito" @onclick="@MostrarOcultarCarrito">Carrito de compra: @compra.TotalPrice €</button>
+    </div>
+
+    <div class="row" hidden="@carritoOculto">
+        @foreach (CompraItemDTO item in compra.CompraItems)
+        {
+            <CompraItem Item="item" OnRemovedItem="@(() => QuitarLibroDelCarrito(item))"></CompraItem>
+        }
+    </div>
+
+
+
+    <div class="row">
+        <p></p>
+        <h5>Filtrar libros</h5>
+        <div class="input-group">
+                <div class="input-group-prepend">
+                    <span class="input-group-text">Género</span>
+                </div>
+                <select class="form-select" aria-label="Default select" @bind="generoSeleccionado" id="selectGenero">
+                    <option value="Todos" selected>Todos</option>
+                    @foreach (string nombreGenero in nombresGeneros)
+                    {
+                        <option value="@nombreGenero" id="generoSeleccionado_@nombreGenero">@nombreGenero</option>
+                    }
+                </select>
+                <div class="input-group-prepend">
+                    <span class="input-group-text">Precio máximo</span>
+                </div>
+                <input type="number" class="form-control" @bind="precioMax" id="precioMax">
+                <div class="input-group-append">
+                    <button class="btn btn-outline-primary" id="buscarLibros" @onclick="@BuscarLibros">Buscar libros disponibles</button>
+                </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between">
+        <div class="container-fluid">
+            @if (Libros.Count() == 0)
+            {
+                <p><em>No hay libros disponibles para comprar</em></p>
+            }
+            else
+            {
+                <div class="mh-100 table-responsive">
+                    <table class="table table-condensed table-hover" id="TablaDeLibros">
+                        <thead>
+                            <tr>
+                                <th>Título</th>
+                                <th>Precio de compra</th>
+                                <th>Fecha de lanzamiento</th>
+                                <th>Género</th>
+                                <th>Editorial</th>
+                                <th>Comprar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var libro in Libros)
+                            {
+                                <tr id="DatosLibro_@libro.Titulo">
+                                    <td>@libro.Titulo</td>
+                                    <td>@libro.PrecioCompra €</td>
+                                    <td>@libro.FechaLanzamiento.DateTime.ToShortDateString()</td>
+                                    <td>@libro.Genero</td>
+                                    <td>@libro.Editorial</td>
+                                    <td>
+                                        <button class="btn btn-outline-secondary" id="libroAComprar_@libro.Titulo" @onclick="@(()=>AnadirLibro(libro))">Añadir</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+</div>
+
+@*ventana emergente para informar al usuario de los errores*@
+@if (dialogoAbierto)
+{
+    <Dialog Caption="Error!"
+            Message="@mensajeDialogo"
+            OnClose="@CerrarDialogo"
+            Type=Dialog.Category.Okay>
+    </Dialog>
+}
+
+@code {
+
+    //ventana de error
+    private bool dialogoAbierto;
+    private string mensajeDialogo;
+    private void AbrirDialogo(string mensaje)
+    {
+        dialogoAbierto = true;
+        mensajeDialogo = mensaje;
+    }
+    private async Task CerrarDialogo()
+    {
+        dialogoAbierto = false;
+    }
+
+    //el carrito se muestra u oculta al pulsar su botón
+    private bool carritoOculto = true;
+    private void MostrarOcultarCarrito()
+    {
+        carritoOculto = !carritoOculto;
+    }
+
+    //libros que se muestran en la tabla
+    private ICollection<LibroParaComprarDTO>? Libros { get; set; } = new List<LibroParaComprarDTO>();
+
+    //filtros
+    private string genero;
+    private double? precioMax;
+    private ICollection<string>? nombresGeneros = new List<string>();
+    private string generoSeleccionado = "Todos";
+
+    //la compra que se está preparando (el carrito)
+    private CompraForCreateDTO compra => compraState.Compra;
+
+    //si no hay libros seleccionados, el botón de comprar no está activo
+    private bool BotonComprarDesactivado { get { return compra.CompraItems.Count == 0; } }
+
+    private void AnadirLibro(LibroParaComprarDTO libro)
+    {
+        compraState.AddLibroToCompra(libro);
+    }
+
+    private void QuitarLibroDelCarrito(CompraItemDTO item)
+    {
+        compraState.RemoveCompraItemToBuy(item);
+        if (compra.CompraItems.Count == 0) carritoOculto = true;
+    }
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        //al entrar se cargan todos los libros disponibles
+        await BuscarLibros();
+
+        //los géneros del desplegable se obtienen de los libros cargados
+        nombresGeneros = Libros.Select(l => l.Genero).Distinct().ToList();
+    }
+
+
+    protected async Task BuscarLibros()
+    {
+        genero = generoSeleccionado == "Todos" ? null : generoSeleccionado;
+
+        if (precioMax != null && precioMax < 0)
+        {
+            AbrirDialogo("El precio máximo no puede ser negativo");
+            return;
+        }
+
+        try
+        {
+            Libros = await apiservice.GetLibrosParaComprarAsync(genero, precioMax);
+        }
+        catch (ApiException ex)
+        {
+            Libros = new List<LibroParaComprarDTO>();
+            logger.LogError("Error! Ha habido un error al conectar con el servicio GetLibrosParaComprarAsync");
+        }
+
+        //se actualiza la página
+        StateHasChanged();
+
+    }
+
+    private void ComprarLibros()
+    {
+        navigation.NavigateTo("/compras/crearcompra");
+    }
+
+}
