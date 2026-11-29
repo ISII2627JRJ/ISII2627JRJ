@@ -84,6 +84,8 @@ builder.Services.AddScoped<ResenaStateContainer>();
 
 builder.Services.AddScoped<ReposicionStateContainer>();
 
+builder.Services.AddScoped<CompraStateContainer>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
