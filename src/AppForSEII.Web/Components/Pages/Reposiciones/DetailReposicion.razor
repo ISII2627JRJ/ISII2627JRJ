@@ -1,0 +1,104 @@
+@page "/reposiciones/detallereposicion"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@inject IAppForSEIIAPIClient apiservice
+@inject ILogger<DetailReposicion> logger
+
+@attribute [Authorize]
+
+<h3>Detalle de la reposición</h3>
+
+@if (reposicion == null)
+{
+    <p id="ErrorsShown">@error</p>
+}
+else
+{
+    @* Datos del usuario y de la reposición *@
+    <table class="table table-borderless table-sm" id="DatosReposicion">
+        <tr>
+            <th>Nombre</th>
+            <td id="Nombre">@reposicion.Nombre</td>
+        </tr>
+        <tr>
+            <th>Apellidos</th>
+            <td id="Apellidos">@reposicion.PrimerApellido</td>
+        </tr>
+        <tr>
+            <th>Teléfono</th>
+            <td id="Telefono">@reposicion.Telefono</td>
+        </tr>
+        <tr>
+            <th>Fecha de la reposición</th>
+            <td id="FechaReposicion">@reposicion.FechaReposicion.DateTime.ToString("dd/MM/yyyy HH:mm:ss")</td>
+        </tr>
+        <tr>
+            <th>Método de pago</th>
+            <td id="MetodoPago">@reposicion.MetodoPago</td>
+        </tr>
+        @* el comentario es opcional: solo se muestra si existe *@
+        @if (!string.IsNullOrEmpty(reposicion.Comentario))
+        {
+            <tr>
+                <th>Comentario</th>
+                <td id="Comentario">@reposicion.Comentario</td>
+            </tr>
+        }
+    </table>
+
+    <h4>Libros repuestos</h4>
+
+    @* Libros repuestos *@
+    <table class="table" id="LibrosRepuestos">
+        <thead>
+            <tr>
+                <th scope="col">Título</th>
+                <th scope="col">Autor</th>
+                <th scope="col">Cantidad</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (ReposicionItemDTO item in reposicion.ReposicionItems)
+            {
+                <tr id="LibroRepuesto_@item.Titulo">
+                    <td>@item.Titulo</td>
+                    <td>@item.Autor</td>
+                    <td>@item.Cantidad</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            @*colspan indica que se juntan DOS columnas*@
+            <th scope="row" colspan="2" class="text-end">Precio total</th>
+            <td id="PrecioTotal">@reposicion.PrecioTotal €</td>
+        </tfoot>
+    </table>
+}
+
+@code {
+    //id de la reposición que se quiere ver, se pasa en la URL: /reposiciones/detallereposicion?ReposicionID=1
+    [Parameter]
+    [SupplyParameterFromQuery]
+    public int ReposicionID { get; set; }
+
+    private ReposicionDetailDTO? reposicion;
+    private string error = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            reposicion = await apiservice.GetDetailsForReposicionAsync(ReposicionID);
+        }
+        catch (ApiException ex)
+        {
+            logger.LogError($"{DateTime.Now} Error: {ex.Message}");
+            reposicion = null;
+        }
+
+        if (reposicion == null)
+        {
+            error = $"Error! No existe una reposición con id={ReposicionID}";
+        }
+    }
+}
