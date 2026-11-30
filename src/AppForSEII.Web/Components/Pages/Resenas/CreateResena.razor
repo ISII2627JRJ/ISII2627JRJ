@@ -1,0 +1,250 @@
+@page "/resenas/crearresena"
+
+@using AppForSEII.Web.API
+@using AppForSEII.Web.Components.Shared
+@using Microsoft.AspNetCore.Authorization
+@inject IAppForSEIIAPIClient apiclient
+@inject ILogger<CreateResena> logger
+@inject ResenaStateContainer resenaState
+@inject NavigationManager navigation
+
+@attribute [Authorize]
+
+<h3>Hacer reseña</h3>
+
+@* resena es el objeto que se rellena con el formulario (está guardado en el ResenaStateContainer) *@
+<EditForm Model="resena" OnValidSubmit="OpenDialog">
+    <div class="row">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="row alert alert-danger" />
+    </div>
+    <div class="row alert alert-danger" role="alert" hidden="@hideErrors">
+        <p id="ErrorsShown">Errores: @messageError</p>
+    </div>
+
+    <!-- Paso 5: datos del cliente (obligatorios) -->
+    <div class="row g-3">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="resena.Nombre" class="form-control" id="Nombre" placeholder="Nombre" />
+                <label for="Nombre">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="resena.Apellidos" class="form-control" id="Apellidos" placeholder="Apellidos" />
+                <label for="Apellidos">Apellidos</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="resena.Direccion" class="form-control" id="Direccion" placeholder="Dirección" />
+                <label for="Direccion">Dirección</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="resena.Telefono" class="form-control" id="Telefono" placeholder="Teléfono" />
+                <label for="Telefono">Teléfono</label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paso 5: título de la reseña (obligatorio) y paso 6: publicar -->
+    <div class="row g-3">
+        <div class="col-md-8">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="resena.TituloResena" class="form-control" id="TituloResena" placeholder="Título de la reseña" />
+                <label for="TituloResena">Título de la reseña (entre 10 y 20 caracteres, debe empezar por "Reseña:")</label>
+            </div>
+        </div>
+        <div class="col-md-4">
+            @* FA1: el botón no está activo si no hay libros seleccionados *@
+            <button class="btn btn-primary" type="submit" id="Submit" disabled="@publicarButtonDisabled">
+                Publicar reseña
+            </button>
+        </div>
+    </div>
+
+    <h4>Libros a reseñar</h4>
+    <p>
+        @* FA4: volver al paso 2 sin perder los datos introducidos *@
+        <button class="btn btn-outline-primary" type="button" @onclick="ModificarLibros" id="ModificarLibros">
+            Modificar libros
+        </button>
+    </p>
+
+    @if (resena.ResenaItems.Count == 0)
+    {
+        <p id="SinLibrosSeleccionados">No has seleccionado ningún libro.</p>
+    }
+    else
+    {
+        <div class="mh-100 table-responsive">
+            <table class="table table-condensed table-hover" id="TablaDeResenaItems">
+                <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Tipo de libro</th>
+                        <th>Editorial</th>
+                        <th>Calificación media</th>
+                        <th>Calificación</th>
+                        <th>Descripción</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in resena.ResenaItems)
+                    {
+                        <tr id="LibroData_@item.Titulo">
+                            <td>@item.Titulo</td>
+                            <td>@item.TipoLibro</td>
+                            <td>@item.Editorial</td>
+                            <td>@CalificacionMedia(item.LibroId)</td>
+                            <td>
+                                @* calificación obligatoria entre 1 y 5 *@
+                                <InputSelect @bind-Value="item.Calificacion" class="form-select" id="@($"calificacion_{item.LibroId}")">
+                                    <option value="0">-</option>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                </InputSelect>
+                            </td>
+                            <td>
+                                @* descripción opcional entre 20 y 100 caracteres *@
+                                <InputText @bind-Value="item.Descripcion" class="form-control" id="@($"descripcion_{item.LibroId}")" placeholder="Opcional (20-100 caracteres)" />
+                            </td>
+                            <td>
+                                @* FA2: eliminar un libro de la lista *@
+                                <button type="button" class="btn btn-outline-danger" id="@($"quitarLibro_{item.LibroId}")" @onclick="@(() => QuitarLibro(item))">
+                                    Quitar
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</EditForm>
+
+@* ventana para confirmar que se quiere publicar la reseña *@
+@if (DialogIsOpen)
+{
+    <Dialog Caption="Publicar reseña"
+            Message="¿Quieres publicar la reseña de los libros seleccionados?"
+            OnClose="@OnDialogClose"
+            Type=Dialog.Category.SaveNot>
+    </Dialog>
+}
+
+@code {
+    private string messageError = "";
+    private bool hideErrors { get { return messageError.Length == 0; } }
+    private bool DialogIsOpen;
+
+    //FA1: el botón de publicar se desactiva si no hay libros seleccionados
+    private bool publicarButtonDisabled { get { return resena.ResenaItems == null || resena.ResenaItems.Count == 0; } }
+
+    //la reseña que se está creando se guarda en el ResenaStateContainer
+    private ResenaForCreateDTO resena => resenaState.Resena;
+
+    //calificación media de cada libro (se obtiene de la API porque ResenaItemDTO no la tiene)
+    private Dictionary<int, double> calificacionesMedias = new Dictionary<int, double>();
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //el nombre de usuario se obtiene del usuario conectado
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState?.User;
+
+            if (user is not null && user.Identity is not null && user.Identity.IsAuthenticated)
+            {
+                resena.UserName = user.Identity.Name;
+            }
+        }
+        resena.Nombre = resena.Nombre == null ? "" : resena.Nombre;
+        resena.Apellidos = resena.Apellidos == null ? "" : resena.Apellidos;
+        resena.Direccion = resena.Direccion == null ? "" : resena.Direccion;
+        resena.Telefono = resena.Telefono == null ? "" : resena.Telefono;
+        resena.TituloResena = resena.TituloResena == null ? "" : resena.TituloResena;
+
+        try
+        {
+            var libros = await apiclient.GetLibrosParaResenarAsync(null, null);
+            calificacionesMedias = libros.ToDictionary(l => l.Id, l => l.CalificacionMedia);
+        }
+        catch (ApiException ex)
+        {
+            logger.LogError($"{DateTime.Now} Error: {ex.Message}");
+        }
+    }
+
+    private string CalificacionMedia(int libroId)
+    {
+        return calificacionesMedias.TryGetValue(libroId, out double media) ? media.ToString() : "-";
+    }
+
+    private void QuitarLibro(ResenaItemDTO item)
+    {
+        resenaState.RemoveResenaItem(item);
+    }
+
+    private void ModificarLibros()
+    {
+        navigation.NavigateTo("/resenas/seleccionarlibrospararesenar");
+    }
+
+    private void OpenDialog()
+    {
+        messageError = "";
+        //FA3: la calificación es obligatoria para cada libro
+        if (resena.ResenaItems.Any(ri => ri.Calificacion < 1 || ri.Calificacion > 5))
+        {
+            messageError = "Debes poner una calificación entre 1 y 5 a todos los libros";
+            return;
+        }
+        DialogIsOpen = true;
+    }
+
+    private async Task OnDialogClose(bool isOk)
+    {
+        DialogIsOpen = false;
+        if (isOk && resena.ResenaItems.Count > 0)
+        {
+            //la descripción es opcional: si se ha dejado vacía se envía como null
+            foreach (var item in resena.ResenaItems)
+                if (string.IsNullOrWhiteSpace(item.Descripcion)) item.Descripcion = null;
+
+            try
+            {
+                var resenaCreada = await apiclient.CreateResenaAsync(resena);
+                resenaState.ResenaProcessed();
+                //paso 8: se muestra el detalle de la reseña creada
+                navigation.NavigateTo($"/resenas/detalleresena?ResenaID={resenaCreada.Id}");
+            }
+            catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+            {
+                //FA3: se muestran los errores que devuelve la API
+                if (apiexceptionvalidation.Result.Errors.Values != null)
+                {
+                    messageError = "";
+                    foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
+                        messageError = string.Join("(*) ", messageError, string.Join(" (*) ", errors));
+                }
+            }
+            catch (ApiException apiexception)
+            {
+                logger.LogError($"{DateTime.Now} Error: {apiexception.Message}");
+                messageError = "Error al procesar la reseña, inténtalo más tarde";
+            }
+        }
+    }
+}
