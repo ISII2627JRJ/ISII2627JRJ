@@ -1,0 +1,260 @@
+@page "/compras/crearcompra"
+@using AppForSEII.Web.API
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Authorization
+@using AppForSEII.Web.Components.Shared
+@inject IAppForSEIIAPIClient apiservice
+@inject ILogger<CreateCompra> logger
+
+@inject CompraStateContainer compraState
+@inject NavigationManager Navigation
+
+@attribute [Authorize]
+
+<h3>Comprar libros</h3>
+<EditForm Model="compra" OnValidSubmit="AbrirDialogo">
+    @*comprueba los datos del usuario, como los campos obligatorios, definidos en CompraForCreateDTO*@
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="compra.Nombre" class="form-control" id="Nombre" />
+                <label for="Nombre">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="compra.Apellidos" class="form-control" id="Apellidos" />
+                <label for="Apellidos">Apellidos</label>
+            </div>
+        </div>
+    </div>
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="compra.Direccion" class="form-control" id="Direccion" />
+                <label for="Direccion">Dirección</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="compra.Telefono" class="form-control" id="Telefono" />
+                <label for="Telefono">Teléfono</label>
+            </div>
+        </div>
+    </div>
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*desplegable para elegir el método de pago*@
+                <InputSelect class="form-select" @bind-Value="@compra.MetodoPago" id="MetodoPago">
+                    <option value="1">Visa</option>
+                    <option value="2">GooglePay</option>
+                    <option value="3">PayPal</option>
+                </InputSelect>
+                <label for="MetodoPago">Método de pago</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="compra.CodigoDescuento" class="form-control" id="CodigoDescuento" />
+                <label for="CodigoDescuento">Código de descuento (opcional)</label>
+            </div>
+        </div>
+    </div>
+
+    <p></p>
+    <h4>Detalle de la compra</h4>
+    <p>
+        <b>Precio total:</b> @compra.TotalPrice €
+        <button class="btn btn-outline-primary" type="button" @onclick="ModificarLibros" id="ModificarLibros">
+            Modificar libros
+        </button>
+    </p>
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="TablaDeCompraItems">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Género</th>
+                    <th>Editorial</th>
+                    <th>Precio</th>
+                    <th>Cantidad</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in compra.CompraItems)
+                {
+                    <tr id="DatosLibro_@item.Titulo">
+                        <td>@item.Titulo</td>
+                        <td>@item.Genero</td>
+                        <td>@item.Editorial</td>
+                        <td>@item.Precio €</td>
+                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="ActualizarPrecioTotal" min="2" class="form-control" id="@($"cantidad_{item.LibroId}")" /></td>
+                        <td><button type="button" class="btn-close" aria-label="Close" id="quitarLibro_@item.LibroId" @onclick="@(() => QuitarLibro(item))"></button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @*este botón está desactivado si no hay libros en el carrito*@
+    <button class="btn btn-primary" type="submit" id="Submit" disabled="@BotonConfirmarDesactivado">
+        Confirmar compra
+    </button>
+</EditForm>
+
+
+@*ventana emergente para preguntar al usuario si quiere realizar la compra*@
+@if (DialogoAbierto)
+{
+    <Dialog Caption="Comprar libros"
+    Message="¿Quieres realizar la compra de los libros seleccionados?"
+    OnClose="@CerrarDialogo"
+    Type=Dialog.Category.SaveNot>
+    </Dialog>
+}
+@*otra ventana emergente para informar al usuario de los errores*@
+@if (DialogoOKAbierto)
+{
+    <Dialog Caption="Error!"
+    Message="@MensajeDialogoOK"
+    OnClose="@CerrarDialogoOK"
+    Type=Dialog.Category.Okay>
+    </Dialog>
+}
+
+
+@code {
+    //la compra que se está preparando (el carrito)
+    private CompraForCreateDTO compra => compraState.Compra;
+
+    //si no hay libros en el carrito, no se puede confirmar la compra
+    private bool BotonConfirmarDesactivado { get { return compra.CompraItems.Count == 0; } }
+
+    private bool DialogoAbierto;
+    private bool OkCancel = false; //ok=true cancel=false
+    private void AbrirDialogo()
+    {
+        //la cantidad de cada libro es obligatoria y debe ser mayor que 1
+        if (compra.CompraItems.Any(ci => ci.Cantidad <= 1))
+        {
+            AbrirDialogoOK("La cantidad de cada libro debe ser mayor que 1");
+            return;
+        }
+        DialogoAbierto = true;
+    }
+
+    //vuelve al select sin perder los datos introducidos (se quedan en el CompraStateContainer)
+    private void ModificarLibros()
+    {
+        Navigation.NavigateTo("/compras/seleccionarlibrosparacomprar");
+    }
+
+    //recalcula el precio total cuando el usuario cambia una cantidad
+    private void ActualizarPrecioTotal()
+    {
+        compraState.ComputeTotalPrice();
+    }
+
+    //quita un libro del carrito y se actualiza el precio total
+    private void QuitarLibro(CompraItemDTO item)
+    {
+        compraState.RemoveCompraItemToBuy(item);
+    }
+
+    private async Task CerrarDialogo(bool isOk)
+    {
+        OkCancel = isOk;
+        DialogoAbierto = false;
+        if (OkCancel)
+        {
+            // se procesan los datos introducidos por el usuario si son válidos
+            if (compra.CompraItems.Count() > 0)
+            {
+                try {
+                    CompraForCreateDTO compraDTO = new CompraForCreateDTO()
+                    {
+                        CustomerUserName = compra.CustomerUserName,
+                        Nombre = compra.Nombre,
+                        Apellidos = compra.Apellidos,
+                        Direccion = compra.Direccion,
+                        Telefono = compra.Telefono,
+                        MetodoPago = compra.MetodoPago,
+                        //el código de descuento es opcional
+                        CodigoDescuento = string.IsNullOrWhiteSpace(compra.CodigoDescuento) ? null : compra.CodigoDescuento,
+                        CompraItems = compra.CompraItems.Select(ci => new CompraItemDTO()
+                        {
+                            LibroId = ci.LibroId, Titulo = ci.Titulo, Genero = ci.Genero, Editorial = ci.Editorial, Precio = ci.Precio, Cantidad = ci.Cantidad
+                        }
+                        ).ToList(),
+                    };
+                    var compraCreada = await apiservice.CreateCompraAsync(compraDTO);
+                    compraState.CompraProcessed();
+                    Navigation.NavigateTo($"/compras/detallecompra?CompraID={compraCreada.Id}");
+                }
+                catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+                {
+                    //hay que informar al usuario de que ha habido un error 400
+                    string message = "Error al procesar tu compra, inténtalo de nuevo más tarde";
+
+                    if (apiexceptionvalidation.Result.Errors.Values != null)
+                    {
+                        message = "";
+                        foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
+                            message = string.Join("(*) ", message, string.Join(" (*) ", errors));
+                    }
+                    AbrirDialogoOK(message);
+                }
+                catch (ApiException apiexception)
+                {
+                    //hay que informar al usuario de que ha habido otro error al procesar la petición
+                    logger.LogError($"{DateTime.Now} Error: {apiexception.Message}");
+                    string message = "Error al procesar tu compra, inténtalo de nuevo más tarde";
+                    AbrirDialogoOK(message);
+                }
+            }
+        }
+    }
+
+    private bool DialogoOKAbierto;
+    private string MensajeDialogoOK;
+    private void AbrirDialogoOK(string message)
+    {
+        DialogoOKAbierto = true;
+        MensajeDialogoOK = message;
+    }
+    private async Task CerrarDialogoOK()
+    {
+        DialogoOKAbierto = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //por defecto el método de pago es Visa
+        if (compra.MetodoPago == 0)
+            compra.MetodoPago = 1;
+
+        //el usuario de la compra es el usuario conectado
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState?.User;
+
+            if (user is not null)
+            {
+                if (user.Identity is not null && user.Identity.IsAuthenticated)
+                {
+                    compra.CustomerUserName = user.Identity.Name;
+                }
+            }
+        }
+    }
+
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+
+}

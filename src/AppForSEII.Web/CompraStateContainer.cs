@@ -34,7 +34,7 @@ namespace AppForSEII.Web
         }
 
         //el precio total es la suma del precio de cada libro por su cantidad
-        private void ComputeTotalPrice()
+        public void ComputeTotalPrice()
         {
             Compra.TotalPrice = Compra.CompraItems.Sum(ci => ci.Precio * ci.Cantidad);
         }
