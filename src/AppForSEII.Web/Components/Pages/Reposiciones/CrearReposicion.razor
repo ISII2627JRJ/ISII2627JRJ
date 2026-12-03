@@ -1,0 +1,228 @@
+@page "/reposiciones/crearreposicion"
+@using AppForSEII.Web.API
+@using Microsoft.AspNetCore.Authorization
+@using AppForSEII.Web.Components.Shared
+@inject IAppForSEIIAPIClient apiservice
+@inject ILogger<CrearReposicion> logger
+@inject ReposicionStateContainer reposicionState
+@inject NavigationManager Navigation
+
+@attribute [Authorize]
+
+<h3>Reponer libros</h3>
+<EditForm Model="reposicion" OnValidSubmit="AbrirDialogo">
+    @*comprueba los campos obligatorios y la longitud del comentario, definidos en ReposicionForCreateDTO (flujo alternativo 4)*@
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Nombre" class="form-control" id="Nombre" />
+                <label for="Nombre">Nombre</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Apellidos" class="form-control" id="Apellidos" />
+                <label for="Apellidos">Primer y segundo apellido</label>
+            </div>
+        </div>
+    </div>
+    <div class="row g-2">
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="reposicion.Telefono" class="form-control" id="Telefono" />
+                <label for="Telefono">Teléfono</label>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="form-floating mb-3">
+                @*desplegable para elegir el método de pago*@
+                <InputSelect class="form-select" @bind-Value="reposicion.MetodoPago" id="MetodoPago">
+                    <option value="Visa">Visa</option>
+                    <option value="GooglePay">GooglePay</option>
+                    <option value="PayPal">PayPal</option>
+                </InputSelect>
+                <label for="MetodoPago">Método de pago</label>
+            </div>
+        </div>
+    </div>
+    <div class="form-floating mb-3">
+        <InputTextArea @bind-Value="reposicion.Comentario" @bind-Value:after="LimpiarComentario" class="form-control" id="Comentario" style="height: 100px" />
+        <label for="Comentario">Comentario (opcional, entre 20 y 100 caracteres)</label>
+    </div>
+
+    <p></p>
+    <h4>Libros a reponer</h4>
+    <p>
+        <b>Precio total:</b> @reposicionState.PrecioTotal €
+        @*flujo alternativo 5: volver al select sin perder los datos*@
+        <button class="btn btn-outline-primary" type="button" @onclick="ModificarLibros" id="ModificarLibros">
+            Modificar libros
+        </button>
+    </p>
+    <div class="mh-100 table-responsive">
+        <table class="table table-condensed table-hover" id="TablaDeLibrosAReponer">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Autor</th>
+                    <th>Precio de reposición</th>
+                    <th>Cantidad</th>
+                    <th>Quitar</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var libro in reposicionState.LibrosSeleccionados)
+                {
+                    var item = reposicion.Libros.First(l => l.LibroId == libro.Id);
+                    <tr id="DatosLibro_@libro.Titulo">
+                        <td>@libro.Titulo</td>
+                        <td>@libro.Autor</td>
+                        <td>@libro.PrecioReposicion €</td>
+                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="() => ActualizarCantidad(item)" min="2" class="form-control" id="@($"cantidad_{libro.Id}")" /></td>
+                        @*flujo alternativo 3: quitar un libro del carrito*@
+                        <td><button type="button" class="btn-close" aria-label="Close" id="quitarLibro_@libro.Id" @onclick="@(() => QuitarLibro(libro))"></button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @*este botón está desactivado si no hay libros en el carrito*@
+    <button class="btn btn-primary" type="submit" id="Submit" disabled="@BotonReponerDesactivado">
+        Reponer
+    </button>
+</EditForm>
+
+@*ventana emergente para preguntar al usuario si quiere realizar la reposición*@
+@if (DialogoAbierto)
+{
+    <Dialog Caption="Reponer libros"
+            Message="¿Quieres realizar la reposición de los libros seleccionados?"
+            OnClose="@CerrarDialogo"
+            Type=Dialog.Category.SaveNot>
+    </Dialog>
+}
+@*otra ventana emergente para informar al usuario de los errores*@
+@if (DialogoOKAbierto)
+{
+    <Dialog Caption="Error!"
+            Message="@MensajeDialogoOK"
+            OnClose="@CerrarDialogoOK"
+            Type=Dialog.Category.Okay>
+    </Dialog>
+}
+
+@code {
+    //la reposición que se está preparando (el carrito)
+    private ReposicionForCreateDTO reposicion => reposicionState.Reposicion;
+
+    //si no hay libros en el carrito, no se puede reponer
+    private bool BotonReponerDesactivado => reposicion.Libros.Count == 0;
+
+    private bool DialogoAbierto;
+    private void AbrirDialogo()
+    {
+        //la cantidad de cada libro es obligatoria y debe ser mayor que 1
+        if (reposicion.Libros.Any(l => l.Cantidad <= 1))
+        {
+            AbrirDialogoOK("La cantidad a reponer de cada libro debe ser mayor que 1");
+            return;
+        }
+        DialogoAbierto = true;
+    }
+
+    //vuelve al select sin perder los datos introducidos (se quedan en el ReposicionStateContainer)
+    private void ModificarLibros()
+    {
+        Navigation.NavigateTo("/reposiciones/seleccionarlibrosparareponer");
+    }
+
+    //recalcula el precio total cuando el usuario cambia una cantidad
+    private void ActualizarCantidad(ItemDTO item)
+    {
+        reposicionState.SetCantidad(item.LibroId, item.Cantidad);
+    }
+
+    //quita un libro del carrito y se actualiza el precio total
+    private void QuitarLibro(LibroParaReponerDTO libro)
+    {
+        reposicionState.RemoveLibroFromReposicion(libro);
+    }
+
+    //el comentario es opcional: si se deja vacío se envía null para que no falle la validación de 20-100 caracteres
+    private void LimpiarComentario()
+    {
+        if (string.IsNullOrWhiteSpace(reposicion.Comentario))
+            reposicion.Comentario = null;
+    }
+
+    private async Task CerrarDialogo(bool isOk)
+    {
+        DialogoAbierto = false;
+        if (!isOk || reposicion.Libros.Count == 0)
+            return;
+
+        try
+        {
+            var reposicionCreada = await apiservice.CrearReposicionAsync(reposicion);
+            reposicionState.ReposicionProcessed();
+            //paso 7: se muestra el recibo de la reposición
+            Navigation.NavigateTo($"/reposiciones/detallereposicion?ReposicionID={reposicionCreada.Id}");
+        }
+        catch (ApiException<ValidationProblemDetails> apiexceptionvalidation)
+        {
+            //la API ha devuelto un error 400: se informa al usuario de los errores
+            string message = "Error al procesar tu reposición, inténtalo de nuevo más tarde";
+
+            if (apiexceptionvalidation.Result.Errors.Values != null)
+            {
+                message = "";
+                foreach (var errors in apiexceptionvalidation.Result.Errors.Values)
+                    message = string.Join("(*) ", message, string.Join(" (*) ", errors));
+            }
+            AbrirDialogoOK(message);
+        }
+        catch (ApiException apiexception)
+        {
+            logger.LogError($"{DateTime.Now} Error: {apiexception.Message}");
+            AbrirDialogoOK("Error al procesar tu reposición, inténtalo de nuevo más tarde");
+        }
+    }
+
+    private bool DialogoOKAbierto;
+    private string MensajeDialogoOK;
+    private void AbrirDialogoOK(string message)
+    {
+        DialogoOKAbierto = true;
+        MensajeDialogoOK = message;
+    }
+    private async Task CerrarDialogoOK()
+    {
+        DialogoOKAbierto = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //por defecto el método de pago es Visa
+        if (string.IsNullOrEmpty(reposicion.MetodoPago))
+            reposicion.MetodoPago = "Visa";
+
+        //el usuario de la reposición es el usuario conectado
+        if (authenticationState is not null)
+        {
+            var authState = await authenticationState;
+            var user = authState?.User;
+
+            if (user?.Identity is not null && user.Identity.IsAuthenticated)
+            {
+                reposicion.UserName = user.Identity.Name;
+            }
+        }
+    }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? authenticationState { get; set; }
+}
