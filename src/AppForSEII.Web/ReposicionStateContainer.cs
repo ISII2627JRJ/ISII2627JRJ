@@ -56,6 +56,14 @@ namespace AppForSEII.Web
             PrecioTotal = 0;
         }
 
+        // Cuando la reposición ya se ha guardado, se empieza una nueva sin datos
+        public void ReposicionProcessed()
+        {
+            Reposicion = new ReposicionForCreateDTO();
+            LibrosSeleccionados.Clear();
+            PrecioTotal = 0;
+        }
+
         private void ComputeTotalPrice()
         {
             PrecioTotal = LibrosSeleccionados.Sum(libro =>
