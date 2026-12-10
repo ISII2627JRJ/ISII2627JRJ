@@ -1,0 +1,170 @@
+using AppForSEII.UIT.Shared;
+using Microsoft.Data.SqlClient;
+using System;
+using System.Collections.Generic;
+
+namespace AppForSEII.UIT.ReponerLibros {
+    public class UCReponerLibros_UIT : UC_UIT {
+
+        //misma base de datos que usan la API y la Web (appsettings.json)
+        private const string connectionString =
+            "Server=localhost\\SQLEXPRESS;Initial Catalog=AppForSEII_Web-26-27;Integrated Security=True;Encrypt=True;Trust Server Certificate=True";
+
+        public UCReponerLibros_UIT(ITestOutputHelper output) : base(output) {
+            //antes de cada test los libros del SeedData vuelven a tener stock 0,
+            //porque al reponerlos desaparecen de la lista de libros para reponer
+            RestaurarLibrosSinStock();
+            Initial_step_opening_the_web_page();
+            selectlibros = new SelectLibrosParaReponer_PO(_driver, _output);
+        }
+
+        private const string nombre = "Elena";
+        private const string apellidos = "Navarro Martínez";
+        private const string telefono = "678371248";
+        private const string comentario = "Reposición urgente por alta demanda";
+
+        //libros sin stock del SeedData
+        private const string libroResplandor = "El Resplandor";
+        private const string libroIt = "It";
+        private const string libroOrgullo = "Orgullo y prejuicio";
+        private const string libroSombra = "La sombra del viento";
+        private const string libroEstrella = "Bajo la misma estrella";
+        private const string stephenKing = "Stephen King";
+
+        //filas de la tabla del select: título, género, fecha de lanzamiento, precio de reposición y autor
+        private static readonly string[] filaResplandor = { libroResplandor, "Terror", "28/01/1977", "16 €", stephenKing };
+        private static readonly string[] filaIt = { libroIt, "Terror", "15/09/1986", "18 €", stephenKing };
+        private static readonly string[] filaOrgullo = { libroOrgullo, "Romántica", "28/01/1813", "6 €", "Jane Austen" };
+        private static readonly string[] filaSombra = { libroSombra, "Misterio", "01/04/2001", "13 €", "Carlos Ruiz Zafón" };
+        private static readonly string[] filaEstrella = { libroEstrella, "Romántica", "10/01/2012", "10 €", "John Green" };
+
+        private SelectLibrosParaReponer_PO selectlibros;
+
+        private void EjecutarSQL(string sql) {
+            using var connection = new SqlConnection(connectionString);
+            connection.Open();
+            using var command = new SqlCommand(sql, connection);
+            command.ExecuteNonQuery();
+        }
+
+        private void RestaurarLibrosSinStock() {
+            EjecutarSQL("UPDATE [dbo].[Libros] SET [Stock] = 0 WHERE [Titulo] IN " +
+                "(N'El Resplandor', N'It', N'Orgullo y prejuicio', N'La sombra del viento', N'Bajo la misma estrella')");
+        }
+
+        private void Precondition_perform_login() {
+            //el caso de uso Reponer libros lo realiza el administrador
+            Perform_login("elena@uclm.es", "Password1234%");
+        }
+
+        private void InitialStepsForReponerLibros_UIT() {
+            Precondition_perform_login();
+            var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
+            wait.Until(d => !d.Url.Contains("Account/Login"));
+            System.Threading.Thread.Sleep(3000);
+            _driver.FindElement(By.Id("ReponerLibros")).Click();
+            System.Threading.Thread.Sleep(2000);
+        }
+
+        // ======================= SELECT =======================
+
+        public static IEnumerable<object[]> TestCasesFor_UC2_4_5_6_FA1_filtrarLibros() {
+            var allTests = new List<object[]> {
+                //UC2_4 filtrar por autor
+                new object[] { stephenKing, "", new List<string[]> { filaResplandor, filaIt } },
+                //UC2_5 filtrar por género
+                new object[] { "", "Romántica", new List<string[]> { filaEstrella, filaOrgullo } },
+                //UC2_6 filtrar por autor y género
+                new object[] { "Jane Austen", "Romántica", new List<string[]> { filaOrgullo } },
+            };
+            return allTests;
+        }
+
+        [Theory]
+        [MemberData(nameof(TestCasesFor_UC2_4_5_6_FA1_filtrarLibros))]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_4_5_6_FA1_filtrarPorAutorYGenero(string filtroAutor, string filtroGenero,
+            List<string[]> expectedLibros) {
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros(filtroAutor, filtroGenero);
+
+            //Assert
+            Assert.True(selectlibros.CheckListaLibros(expectedLibros));
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_7_FA1_filtrarSinResultados() {
+            //Arrange
+            var expectedMessage = "No hay libros disponibles para reponer";
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("Autor que no existe", "");
+
+            //Assert
+            Assert.True(selectlibros.CheckMensajeNoHayLibros(expectedMessage));
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_8_FA0_NoHayLibrosParaReponer() {
+            //Arrange
+            var expectedMessage = "No hay libros disponibles para reponer";
+            //todos los libros pasan a tener stock, así que no hay ninguno para reponer
+            EjecutarSQL("UPDATE [dbo].[Libros] SET [Stock] = 5 WHERE [Stock] = 0");
+
+            try {
+                //Act
+                InitialStepsForReponerLibros_UIT();
+                selectlibros.FiltrarLibros("", "");
+
+                //Assert
+                Assert.True(selectlibros.CheckMensajeNoHayLibros(expectedMessage), "Error: se muestran libros para reponer");
+            }
+            finally {
+                RestaurarLibrosSinStock();
+            }
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_9_FA2_ReponerLibrosNoDisponible() {
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+
+            //Assert
+            Assert.True(selectlibros.CheckReponerLibrosDesactivado(), "El botón Reponer libros debería estar desactivado");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_10_FA3_SeleccionarYQuitarDelCarrito() {
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroEstrella });
+            selectlibros.ModificarCarrito(libroEstrella);
+
+            //Assert
+            Assert.True(selectlibros.CheckCarritoReposicion("0 €"));
+            Assert.True(selectlibros.CheckReponerLibrosDesactivado(), "El botón Reponer libros debería estar desactivado");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_11_PrecioTotalDelCarrito() {
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroEstrella, libroSombra });
+
+            //Assert: 10 + 13 = 23
+            Assert.True(selectlibros.CheckCarritoReposicion("23 €"));
+        }
+
+        //AQUÍ SE AÑADIRÁN LOS TESTS DEL DETAILS (tarea 2) Y DEL POST (tarea 3)
+    }
+}
