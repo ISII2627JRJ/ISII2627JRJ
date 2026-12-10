@@ -208,6 +208,168 @@ namespace AppForSEII.UIT.ReponerLibros {
             Assert.True(detailreposicion.CheckMensajeErrorReposicionNoExiste(expectedError), $"Error esperado: {expectedError}");
         }
 
-        //AQUÍ SE AÑADIRÁN LOS TESTS DEL POST (tarea 3)
+                // ======================= CREATE (flujo básico) =======================
+
+        public static IEnumerable<object[]> TestCasesFor_UC2_1_2_3_FlujoBasico() {
+            var allTests = new List<object[]> {
+                //UC2_1 Visa sin comentario: 2 x 16 + 3 x 18 = 86
+                new object[] { "Visa", "",
+                    new List<string> { libroResplandor, libroIt }, new List<string> { "2", "3" },
+                    new List<string[]> { new string[] { libroResplandor, stephenKing, "2" },
+                                         new string[] { libroIt, stephenKing, "3" }, },
+                    "86 €" },
+                //UC2_2 GooglePay con comentario: 4 x 13 = 52
+                new object[] { "GooglePay", comentario,
+                    new List<string> { libroSombra }, new List<string> { "4" },
+                    new List<string[]> { new string[] { libroSombra, "Carlos Ruiz Zafón", "4" }, },
+                    "52 €" },
+                //UC2_3 PayPal: 5 x 10 = 50
+                new object[] { "PayPal", "",
+                    new List<string> { libroEstrella }, new List<string> { "5" },
+                    new List<string[]> { new string[] { libroEstrella, "John Green", "5" }, },
+                    "50 €" },
+            };
+            return allTests;
+        }
+
+        [Theory]
+        [MemberData(nameof(TestCasesFor_UC2_1_2_3_FlujoBasico))]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_1_2_3_FlujoBasico(string metodoPago, string comentarioReposicion, List<string> titulos,
+            List<string> cantidades, List<string[]> expectedLibros, string precioTotal) {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+            var detailreposicion = new DetailReposicion_PO(_driver, _output);
+
+            try {
+                //Act
+                InitialStepsForReponerLibros_UIT();
+                selectlibros.FiltrarLibros("", "");
+                selectlibros.SeleccionarLibros(titulos);
+                selectlibros.ReponerLibros();
+
+                crearreposicion.RellenarDatosReposicion(nombre, apellidos, telefono, metodoPago, comentarioReposicion);
+                for (int i = 0; i < titulos.Count; i++)
+                    crearreposicion.IntroducirCantidad(cantidades[i], titulos[i]);
+                crearreposicion.PulsarReponer();
+                crearreposicion.PressOkModalDialog();
+
+                //Assert
+                Assert.True(detailreposicion.CheckDetalleReposicion(nombre, apellidos, telefono, metodoPago,
+                    DateTime.Now, comentarioReposicion, precioTotal), "Error: el detalle de la reposición no es el esperado");
+                Assert.True(detailreposicion.CheckListaLibros(expectedLibros), "Error: los libros repuestos no son los esperados");
+            }
+            finally {
+                //los libros repuestos vuelven a tener stock 0 para no afectar a otros tests
+                RestaurarLibrosSinStock();
+            }
+        }
+
+        // ======================= CREATE (flujos alternativos) =======================
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_14_FA3_QuitarUnLibroDeLaReposicion() {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroResplandor, libroIt });
+            selectlibros.ReponerLibros();
+            crearreposicion.QuitarLibro(libroIt);
+
+            //Assert: queda El Resplandor con la cantidad inicial 2 -> 2 x 16 = 32
+            var expectedLibros = new List<string[]> { new string[] { libroResplandor, stephenKing, "16 €" }, };
+            Assert.True(crearreposicion.CheckListaLibros(expectedLibros));
+            Assert.True(crearreposicion.CheckPrecioTotal("32 €"));
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_15_FA3_QuitarTodosLosLibrosDeLaReposicion() {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroEstrella });
+            selectlibros.ReponerLibros();
+            crearreposicion.QuitarLibro(libroEstrella);
+
+            //Assert
+            Assert.True(crearreposicion.CheckPrecioTotal("0 €"));
+            Assert.True(crearreposicion.CheckReponerDesactivado(), "El botón Reponer debería estar desactivado");
+        }
+
+        [Theory]
+        [InlineData("", apellidos, telefono, "", "The Nombre field is required.")]
+        [InlineData(nombre, "", telefono, "", "The Apellidos field is required.")]
+        [InlineData(nombre, apellidos, "", "", "The Telefono field is required.")]
+        [InlineData(nombre, apellidos, telefono, "Muy corto", "The field Comentario must be a string with a minimum length of 20 and a maximum length of 100.")]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_16_17_18_19_FA4_testingErrorsMandatorydata(string nombreUsuario, string apellidosUsuario,
+            string telefonoUsuario, string comentarioReposicion, string expectedMessageError) {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroEstrella });
+            selectlibros.ReponerLibros();
+            crearreposicion.RellenarDatosReposicion(nombreUsuario, apellidosUsuario, telefonoUsuario, "Visa", comentarioReposicion);
+            crearreposicion.PulsarReponer();
+
+            //Assert
+            Assert.True(crearreposicion.CheckErrorValidacion(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_20_FA4_CantidadNoMayorQueUno() {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+            var expectedMessageError = "La cantidad a reponer de cada libro debe ser mayor que 1";
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroEstrella });
+            selectlibros.ReponerLibros();
+            crearreposicion.RellenarDatosReposicion(nombre, apellidos, telefono, "Visa", "");
+            crearreposicion.IntroducirCantidad("1", libroEstrella);
+            crearreposicion.PulsarReponer();
+
+            //Assert
+            Assert.True(crearreposicion.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_21_FA5_ModificarLibrosSeleccionados() {
+            //Arrange
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+
+            //Act
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroResplandor });
+            selectlibros.ReponerLibros();
+            crearreposicion.RellenarDatosReposicion(nombre, apellidos, telefono, "GooglePay", comentario);
+            crearreposicion.IntroducirCantidad("3", libroResplandor);
+            crearreposicion.PulsarModificarLibros();
+            //añadimos It a la reposición
+            selectlibros.SeleccionarLibros(new List<string> { libroIt });
+            selectlibros.ReponerLibros();
+
+            //Assert: los datos no se pierden y se añade el nuevo libro con la cantidad inicial (2)
+            Assert.True(crearreposicion.CheckDatosReposicion(nombre, apellidos, telefono, "GooglePay", comentario),
+                "Error: se han perdido los datos de la reposición");
+            Assert.True(crearreposicion.CheckCantidad("3", libroResplandor));
+            Assert.True(crearreposicion.CheckCantidad("2", libroIt));
+        }
     }
 }
