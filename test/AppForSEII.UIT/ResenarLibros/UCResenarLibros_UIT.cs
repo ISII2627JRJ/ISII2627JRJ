@@ -199,6 +199,193 @@ namespace AppForSEII.UIT.ResenarLibros {
             //Assert
             Assert.True(detailresena.CheckMensajeError(expectedError), $"Error esperado: {expectedError}");
         }
+
+        
+        private const string tituloResena = "Reseña: genial";
+
+        //va hasta la página de crear la reseña con los libros indicados
+        private void IrACrearResena(List<string> titulos) {
+            InitialStepsForResenarLibros_UIT();
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(titulos);
+            selectlibros.HacerResena();
+        }
+
+        //en el detalle, los libros reseñados salen ordenados por su Id (Dune antes que 1984)
+        public static IEnumerable<object[]> TestCasesFor_UC4_10_11_FlujoBasico() {
+            var allTests = new List<object[]> {
+                //UC4_10 dos libros con descripción
+                new object[] { tituloResena,
+                    new List<string> { libroTitulo1, libroTitulo2 }, new List<string> { "4", "5" },
+                    new List<string> { "Muy buen libro, lo recomiendo a todos.", "Inquietante y muy actual, me ha encantado." },
+                    new List<string[]> {
+                        new string[] { libroTitulo1, libroEditorial1, bolsillo, "4 / 5", "Muy buen libro, lo recomiendo a todos." },
+                        new string[] { libroTitulo2, libroEditorial2, bolsillo, "5 / 5", "Inquietante y muy actual, me ha encantado." }, } },
+                //UC4_11 un libro sin descripción (es opcional)
+                new object[] { "Reseña: clásicos",
+                    new List<string> { libroTitulo3 }, new List<string> { "5" }, new List<string> { "" },
+                    new List<string[]> {
+                        new string[] { libroTitulo3, libroEditorial3, tapaDura, "5 / 5" }, } },
+            };
+
+            return allTests;
+        }
+
+        [Theory]
+        [MemberData(nameof(TestCasesFor_UC4_10_11_FlujoBasico))]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_10_11_FlujoBasico(string titulo, List<string> libros, List<string> calificaciones,
+            List<string> descripciones, List<string[]> expectedResenaItems) {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+            var detailresena = new DetailResena_PO(_driver, _output);
+
+            //Act
+            IrACrearResena(libros);
+
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, titulo);
+            for (int i = 0; i < libros.Count; i++)
+                createresena.ValorarLibro(libros[i], calificaciones[i], descripciones[i]);
+            createresena.PulsarPublicarResena();
+            createresena.PressOkModalDialog();
+
+            //Assert
+            Assert.True(detailresena.CheckDetalleResena(titulo, nombre, apellidos, telefono, DateTime.Now),
+                "Error: el detalle de la reseña no es el esperado");
+            Assert.True(detailresena.CheckListaLibros(expectedResenaItems),
+                "Error: los libros reseñados no son los esperados");
+        }
+
+        [Theory]
+        [InlineData("", apellidos, direccion, telefono, tituloResena, "The Nombre field is required.")]
+        [InlineData(nombre, "", direccion, telefono, tituloResena, "The Apellidos field is required.")]
+        [InlineData(nombre, apellidos, "", telefono, tituloResena, "The Direccion field is required.")]
+        [InlineData(nombre, apellidos, direccion, "", tituloResena, "The Telefono field is required.")]
+        [InlineData(nombre, apellidos, direccion, telefono, "", "The TituloResena field is required.")]
+        [InlineData(nombre, apellidos, direccion, telefono, "Corta", "The field TituloResena must be a string with a minimum length of 10 and a maximum length of 20.")]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_12_13_14_15_16_17_FA3_testingErrorsMandatorydata(string nombreCliente, string apellidosCliente,
+            string direccionCliente, string telefonoCliente, string titulo, string expectedMessageError) {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.RellenarDatosResena(nombreCliente, apellidosCliente, direccionCliente, telefonoCliente, titulo);
+            createresena.ValorarLibro(libroTitulo1, "4", "");
+            createresena.PulsarPublicarResena();
+
+            //Assert
+            Assert.True(createresena.CheckErrorValidacion(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_18_FA3_TituloNoEmpiezaPorResena() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+            var expectedMessageError = "Error! El título de la reseña debe empezar por 'Reseña:'";
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, "Mi gran reseña");
+            createresena.ValorarLibro(libroTitulo1, "4", "");
+            createresena.PulsarPublicarResena();
+            createresena.PressOkModalDialog();
+
+            //Assert
+            Assert.True(createresena.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_19_FA3_CalificacionNoIntroducida() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+            var expectedMessageError = "Debes poner una calificación entre 1 y 5 a todos los libros";
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, tituloResena);
+            //no se pone la calificación del libro
+            createresena.PulsarPublicarResena();
+
+            //Assert
+            Assert.True(createresena.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_20_FA3_DescripcionDemasiadoCorta() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+            var expectedMessageError = "La descripción debe tener entre 20 y 100 caracteres.";
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, tituloResena);
+            createresena.ValorarLibro(libroTitulo1, "4", "Bueno");
+            createresena.PulsarPublicarResena();
+            createresena.PressOkModalDialog();
+
+            //Assert
+            Assert.True(createresena.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_21_FA2_QuitarUnLibroDeLaResena() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1, libroTitulo2 });
+            createresena.QuitarLibro(libroTitulo2);
+
+            //Assert
+            var expectedResenaItems = new List<string[]> {
+                new string[] { libroTitulo1, bolsillo, libroEditorial1, libroCalificacion1 }, };
+            Assert.True(createresena.CheckListaResenaItems(expectedResenaItems), "Error: la lista de libros no es la esperada");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_22_FA2_QuitarTodosLosLibrosDeLaResena() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.QuitarLibro(libroTitulo1);
+
+            //Assert
+            Assert.True(createresena.CheckSinLibrosSeleccionados(), "Error: la lista de libros debería estar vacía");
+            Assert.True(createresena.CheckPublicarResenaDesactivado(), "El botón Publicar reseña debería estar desactivado");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_23_FA4_ModificarLibrosSeleccionados() {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+
+            //Act
+            IrACrearResena(new List<string> { libroTitulo1 });
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, tituloResena);
+            createresena.PulsarModificarLibros();
+            //añadimos libroTitulo2 a la reseña
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo2 });
+            selectlibros.HacerResena();
+
+            //Assert
+            //los datos introducidos no se pierden y se añade el nuevo libro
+            Assert.True(createresena.CheckDatosResena(nombre, apellidos, direccion, telefono, tituloResena),
+                "Error: se han perdido los datos de la reseña");
+            var expectedResenaItems = new List<string[]> {
+                new string[] { libroTitulo1, bolsillo, libroEditorial1, libroCalificacion1 },
+                new string[] { libroTitulo2, bolsillo, libroEditorial2, libroCalificacion2 }, };
+            Assert.True(createresena.CheckListaResenaItems(expectedResenaItems), "Error: la lista de libros no es la esperada");
+        }
     }
     
 }
