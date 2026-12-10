@@ -190,5 +190,52 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         }
 
+
+        
+        //abre directamente la página de detalle de una compra (después de iniciar sesión)
+        private void InitialStepsForDetalleCompra_UIT(int compraId) {
+            Precondition_perform_login();
+            //esperamos a que termine el login (que ya no estemos en la página de login)
+            var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
+            wait.Until(d => !d.Url.Contains("Account/Login"));
+            _driver.Navigate().GoToUrl(_URI + $"compras/detallecompra?CompraID={compraId}");
+            //esperamos 3 segundos a que la página termine de cargar y se llame a la API
+            System.Threading.Thread.Sleep(3000);
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_Detalle_CompraExistente() {
+            //Arrange
+            var detailcompra = new DetailCompra_PO(_driver, _output);
+            //compra 1 del SeedData: la hizo Peter con Visa, 2 x El Señor de los Anillos y 3 x Dune
+            var expectedCompraItems = new List<string[]> {
+                new string[] { libroTitulo3, libroGenero3, libroEditorial3, libroPrecio3 + " €", "2" },
+                new string[] { libroTitulo2, libroGenero2, libroEditorial2, libroPrecio2 + " €", "3" }, };
+
+            //Act
+            InitialStepsForDetalleCompra_UIT(1);
+
+            //Assert
+            Assert.True(detailcompra.CheckDatosCompra("Peter", "Jackson", "Calle Mayor 2", "678371249",
+                "Visa", "", "97,7 €"), "Error: el detalle de la compra no es el esperado");
+            Assert.True(detailcompra.CheckListaLibros(expectedCompraItems),
+                "Error: los libros comprados no son los esperados");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_Detalle_CompraNoExiste() {
+            //Arrange
+            var detailcompra = new DetailCompra_PO(_driver, _output);
+            var expectedError = "Error! No existe una compra con id=99";
+
+            //Act
+            InitialStepsForDetalleCompra_UIT(99);
+
+            //Assert
+            Assert.True(detailcompra.CheckMensajeErrorCompraNoExiste(expectedError), $"Error esperado: {expectedError}");
+        }
+
     }
 }
