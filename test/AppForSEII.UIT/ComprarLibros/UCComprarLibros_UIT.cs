@@ -237,5 +237,216 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.True(detailcompra.CheckMensajeErrorCompraNoExiste(expectedError), $"Error esperado: {expectedError}");
         }
 
+
+        //los libros comprados se muestran en el detalle ordenados por su Id (Dune antes que 1984, Harry Potter antes que Drácula)
+        public static IEnumerable<object[]> TestCasesFor_UC1_1_2_3_FlujoBasico() {
+            var allTests = new List<object[]> {
+                //UC1_1 Visa sin código de descuento
+                new object[] { "Visa", "",
+                    new List<string> { libroTitulo1, libroTitulo2 }, new List<string> { "2", "3" },
+                    new List<string[]> { new string[] { libroTitulo2, libroGenero2, libroEditorial2, libroPrecio2 + " €", "3" },
+                                         new string[] { libroTitulo1, libroGenero1, libroEditorial1, libroPrecio1 + " €", "2" }, },
+                    "80,6 €" },
+                //UC1_2 GooglePay con código de descuento
+                new object[] { "GooglePay", "DTO10",
+                    new List<string> { libroTitulo3 }, new List<string> { "2" },
+                    new List<string[]> { new string[] { libroTitulo3, libroGenero3, libroEditorial3, libroPrecio3 + " €", "2" }, },
+                    "41 €" },
+                //UC1_3 PayPal
+                new object[] { "PayPal", "",
+                    new List<string> { libroTitulo4, libroTitulo5 }, new List<string> { "4", "2" },
+                    new List<string[]> { new string[] { libroTitulo5, libroGenero5, libroEditorial5, libroPrecio5 + " €", "2" },
+                                         new string[] { libroTitulo4, libroGenero4, libroEditorial4, libroPrecio4 + " €", "4" }, },
+                    "73,7 €" },
+            };
+
+            return allTests;
+        }
+
+        [Theory]
+        [MemberData(nameof(TestCasesFor_UC1_1_2_3_FlujoBasico))]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_1_2_3_FlujoBasico(string metodoPago, string codigoDescuento, List<string> titulos,
+            List<string> cantidades, List<string[]> expectedCompraItems, string precioTotal) {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+            var detailcompra = new DetailCompra_PO(_driver, _output);
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(titulos);
+            selectlibros.ComprarLibros();
+
+            createcompra.RellenarDatosCompra(nombre, apellidos, direccion, telefono, metodoPago, codigoDescuento);
+            for (int i = 0; i < titulos.Count; i++)
+                createcompra.IntroducirCantidad(cantidades[i], titulos[i]);
+            createcompra.PulsarConfirmarCompra();
+            createcompra.PressOkModalDialog();
+
+
+            //Assert
+            Assert.True(detailcompra.CheckDetalleCompra(nombre, apellidos, direccion, telefono,
+                metodoPago, DateTime.Now, codigoDescuento, precioTotal),
+                "Error: el detalle de la compra no es el esperado");
+
+            Assert.True(detailcompra.CheckListaLibros(expectedCompraItems),
+                "Error: los libros comprados no son los esperados");
+
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_11_FA3_QuitarUnLibroDeLaCompra() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1, libroTitulo2 });
+            selectlibros.ComprarLibros();
+            createcompra.IntroducirCantidad("2", libroTitulo1);
+            createcompra.IntroducirCantidad("2", libroTitulo2);
+            //quitamos libroTitulo2 de la compra
+            createcompra.QuitarLibro(libroTitulo2);
+
+            //Assert
+            //la lista de libros debe cambiar
+            var expectedCompraItems = new List<string[]> { new string[] { libroTitulo1, libroGenero1, libroEditorial1, libroPrecio1 + " €" }, };
+            Assert.True(createcompra.CheckListaCompraItems(expectedCompraItems));
+            Assert.True(createcompra.CheckPrecioTotal("23,9 €"));
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_12_FA3_QuitarTodosLosLibrosDeLaCompra() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1 });
+            selectlibros.ComprarLibros();
+            createcompra.QuitarLibro(libroTitulo1);
+
+            //Assert
+            Assert.True(createcompra.CheckPrecioTotal("0 €"));
+            Assert.True(createcompra.CheckConfirmarCompraDesactivado(), "El botón Confirmar compra debería estar desactivado");
+        }
+
+
+        [Theory]
+        [InlineData("", apellidos, direccion, telefono, "", "The Nombre field is required.")]
+        [InlineData(nombre, "", direccion, telefono, "", "The Apellidos field is required.")]
+        [InlineData(nombre, apellidos, "", telefono, "", "The Direccion field is required.")]
+        [InlineData(nombre, apellidos, direccion, "", "", "The Telefono field is required.")]
+        [InlineData(nombre, apellidos, direccion, telefono, "1234", "The field CodigoDescuento must be a string with a minimum length of 5 and a maximum length of 10.")]
+        [InlineData(nombre, apellidos, direccion, telefono, "DESCUENTO2026", "The field CodigoDescuento must be a string with a minimum length of 5 and a maximum length of 10.")]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_13_14_15_16_17_18_FA4_testingErrorsMandatorydata(string nombreCliente, string apellidosCliente,
+            string direccionCliente, string telefonoCliente, string codigoDescuento, string expectedMessageError) {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1 });
+            selectlibros.ComprarLibros();
+            createcompra.RellenarDatosCompra(nombreCliente, apellidosCliente, direccionCliente, telefonoCliente, "Visa", codigoDescuento);
+            createcompra.IntroducirCantidad("2", libroTitulo1);
+            createcompra.PulsarConfirmarCompra();
+
+            //Assert
+            //el error esperado se muestra en la vista
+            Assert.True(createcompra.CheckErrorValidacion(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_19_FA4_CantidadNoMayorQueUno() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+            var expectedMessageError = "La cantidad de cada libro debe ser mayor que 1";
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1 });
+            selectlibros.ComprarLibros();
+            createcompra.RellenarDatosCompra(nombre, apellidos, direccion, telefono, "Visa", "");
+            createcompra.IntroducirCantidad("1", libroTitulo1);
+            createcompra.PulsarConfirmarCompra();
+
+            //Assert
+            Assert.True(createcompra.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_20_FA4_CantidadMayorQueElStock() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+            var expectedMessageError = $"(*) Error! El libro '{libroTitulo6}' no tiene stock suficiente.";
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo6 });
+            selectlibros.ComprarLibros();
+            createcompra.RellenarDatosCompra(nombre, apellidos, direccion, telefono, "Visa", "");
+            createcompra.IntroducirCantidad("7", libroTitulo6);
+            createcompra.PulsarConfirmarCompra();
+            createcompra.PressOkModalDialog();
+            //esperamos 2 segundos a que responda la API y se muestre la ventana de error
+            System.Threading.Thread.Sleep(2000);
+
+            //Assert
+            Assert.True(createcompra.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC1_21_FA5_ModificarLibrosSeleccionados() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", "");
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1 });
+            selectlibros.ComprarLibros();
+            createcompra.RellenarDatosCompra(nombre, apellidos, direccion, telefono, "GooglePay", "DTO10");
+            createcompra.IntroducirCantidad("2", libroTitulo1);
+            createcompra.PulsarModificarLibros();
+            //añadimos libroTitulo2 a la compra
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo2 });
+            selectlibros.ComprarLibros();
+
+            //Assert
+            //los datos introducidos no se pierden y se añade el nuevo libro
+            Assert.True(createcompra.CheckDatosCompra(nombre, apellidos, direccion, telefono, "GooglePay", "DTO10"),
+                "Error: se han perdido los datos de la compra");
+            Assert.True(createcompra.CheckCantidad("2", libroTitulo1));
+            Assert.True(createcompra.CheckCantidad("1", libroTitulo2));
+        }
+
+
     }
 }
