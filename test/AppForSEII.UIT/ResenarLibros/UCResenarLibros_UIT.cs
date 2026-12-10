@@ -139,5 +139,66 @@ namespace AppForSEII.UIT.ResenarLibros {
             Assert.True(selectlibros.CheckSinLibrosSeleccionados(), "Error: la lista de libros a reseñar debería estar vacía");
             Assert.True(selectlibros.CheckHacerResenaDesactivado(), "El botón Hacer reseña debería estar desactivado");
         }
+        
+        //abre directamente la página de detalle de una reseña (después de iniciar sesión)
+        private void InitialStepsForDetalleResena_UIT(int resenaId, string emailUsuario, string passwordUsuario) {
+            Perform_login(emailUsuario, passwordUsuario);
+            //esperamos a que termine el login (que ya no estemos en la página de login)
+            var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
+            wait.Until(d => !d.Url.Contains("Account/Login"));
+            _driver.Navigate().GoToUrl(_URI + $"resenas/detalleresena?ResenaID={resenaId}");
+            //esperamos 3 segundos a que la página termine de cargar y se llame a la API
+            System.Threading.Thread.Sleep(3000);
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_7_Detalle_ResenaExistente() {
+            //Arrange
+            var detailresena = new DetailResena_PO(_driver, _output);
+            //reseña 1 del SeedData: la hizo Peter con El Señor de los Anillos (5) y Dune (4)
+            var expectedResenaItems = new List<string[]> {
+                new string[] { libroTitulo3, libroEditorial3, tapaDura, "5 / 5", "Una obra maestra que todo el mundo debe leer." },
+                new string[] { libroTitulo1, libroEditorial1, bolsillo, "4 / 5", "Muy buen libro de ciencia ficción, me encantó." }, };
+
+            //Act
+            InitialStepsForDetalleResena_UIT(1, email, password);
+
+            //Assert
+            Assert.True(detailresena.CheckDatosResena("Grandes clásicos", nombre, apellidos, telefono),
+                "Error: el detalle de la reseña no es el esperado");
+            Assert.True(detailresena.CheckListaLibros(expectedResenaItems),
+                "Error: los libros reseñados no son los esperados");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_8_Detalle_ResenaNoExiste() {
+            //Arrange
+            var detailresena = new DetailResena_PO(_driver, _output);
+            var expectedError = "no existe una reseña con id=99";
+
+            //Act
+            InitialStepsForDetalleResena_UIT(99, email, password);
+
+            //Assert
+            Assert.True(detailresena.CheckMensajeError(expectedError), $"Error esperado: {expectedError}");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC4_9_Detalle_ResenaDeOtroUsuario() {
+            //Arrange
+            var detailresena = new DetailResena_PO(_driver, _output);
+            var expectedError = "Error! No tienes permiso para ver esta reseña";
+
+            //Act
+            //la reseña 1 es de Peter, pero entramos con Elena
+            InitialStepsForDetalleResena_UIT(1, "elena@uclm.es", "Password1234%");
+
+            //Assert
+            Assert.True(detailresena.CheckMensajeError(expectedError), $"Error esperado: {expectedError}");
+        }
     }
+    
 }
