@@ -64,13 +64,16 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         //Blazor puede volver a pintar la página mientras el test la usa y entonces los elementos
         //"caducan" (StaleElementReferenceException). En ese caso esperamos 1 segundo y lo repetimos (máximo 5 veces)
+               //Blazor puede volver a pintar la página mientras el test la usa y entonces los elementos
+        //"caducan" (StaleElementReferenceException), o un botón puede estar tapado por otro elemento
+        //(ElementClickInterceptedException). En ese caso esperamos 1 segundo y lo repetimos (máximo 5 veces)
         private void Reintentar(Action accion) {
             for (int intento = 1; ; intento++) {
                 try {
                     accion();
                     return;
                 }
-                catch (StaleElementReferenceException) when (intento < 5) {
+                catch (Exception e) when ((e is StaleElementReferenceException || e is ElementClickInterceptedException) && intento < 5) {
                     System.Threading.Thread.Sleep(1000);
                 }
             }
@@ -82,17 +85,28 @@ namespace AppForSEII.UIT.ComprarLibros {
             return resultado;
         }
 
-        public void SeleccionarLibros(List<string> titulosLibros) {
+              public void SeleccionarLibros(List<string> titulosLibros) {
             //esperamos hasta que los libros se puedan seleccionar
             foreach (var titulo in titulosLibros) {
-                WaitForBeingVisible(By.Id($"libroAComprar_{titulo}"));
-                _driver.FindElement(By.Id($"libroAComprar_{titulo}")).Click();
+                By botonAnadir = By.Id($"libroAComprar_{titulo}");
+                WaitForBeingVisible(botonAnadir);
+                Reintentar(() => {
+                    //movemos la página para que el botón quede en el centro de la pantalla y nada lo tape
+                    ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});",
+                        _driver.FindElement(botonAnadir));
+                    _driver.FindElement(botonAnadir).Click();
+                });
             }
         }
 
-        public void ComprarLibros() {
+              public void ComprarLibros() {
             WaitForBeingClickable(_comprarButtonBy);
-            _comprarButton().Click();
+            Reintentar(() => {
+                //movemos la página para que el botón quede en el centro de la pantalla y la barra de arriba no lo tape
+                ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});",
+                    _comprarButton());
+                _comprarButton().Click();
+            });
         }
 
         public void ModificarCarrito(string titulo) {
