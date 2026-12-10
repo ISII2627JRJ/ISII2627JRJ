@@ -92,7 +92,7 @@
                         <td>@item.Genero</td>
                         <td>@item.Editorial</td>
                         <td>@item.Precio €</td>
-                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="ActualizarPrecioTotal" min="2" class="form-control" id="@($"cantidad_{item.LibroId}")" /></td>
+                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="ActualizarPrecioTotal" class="form-control" id="@($"cantidad_{item.LibroId}")" /></td>
                         <td><button type="button" class="btn-close" aria-label="Close" id="quitarLibro_@item.LibroId" @onclick="@(() => QuitarLibro(item))"></button></td>
                     </tr>
                 }
