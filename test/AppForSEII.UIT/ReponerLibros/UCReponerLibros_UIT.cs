@@ -165,6 +165,49 @@ namespace AppForSEII.UIT.ReponerLibros {
             Assert.True(selectlibros.CheckCarritoReposicion("23 €"));
         }
 
-        //AQUÍ SE AÑADIRÁN LOS TESTS DEL DETAILS (tarea 2) Y DEL POST (tarea 3)
+                // ======================= DETAILS =======================
+
+        private void InitialStepsForDetalleReposicion_UIT(int reposicionId) {
+            Precondition_perform_login();
+            var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
+            wait.Until(d => !d.Url.Contains("Account/Login"));
+            _driver.Navigate().GoToUrl(_URI + $"reposiciones/detallereposicion?ReposicionID={reposicionId}");
+            System.Threading.Thread.Sleep(3000);
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_12_Detalle_ReposicionExistente() {
+            //Arrange
+            var detailreposicion = new DetailReposicion_PO(_driver, _output);
+            //reposición 1 del SeedData: Elena con PayPal, 10 x El Resplandor y 20 x It
+            var expectedLibros = new List<string[]> {
+                new string[] { libroResplandor, stephenKing, "10" },
+                new string[] { libroIt, stephenKing, "20" }, };
+
+            //Act
+            InitialStepsForDetalleReposicion_UIT(1);
+
+            //Assert
+            Assert.True(detailreposicion.CheckDatosReposicion(nombre, apellidos, telefono, "PayPal",
+                "Reposición urgente de libros sin stock", "520 €"), "Error: el detalle de la reposición no es el esperado");
+            Assert.True(detailreposicion.CheckListaLibros(expectedLibros), "Error: los libros repuestos no son los esperados");
+        }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_13_Detalle_ReposicionNoExiste() {
+            //Arrange
+            var detailreposicion = new DetailReposicion_PO(_driver, _output);
+            var expectedError = "Error! No existe una reposición con id=999";
+
+            //Act
+            InitialStepsForDetalleReposicion_UIT(999);
+
+            //Assert
+            Assert.True(detailreposicion.CheckMensajeErrorReposicionNoExiste(expectedError), $"Error esperado: {expectedError}");
+        }
+
+        //AQUÍ SE AÑADIRÁN LOS TESTS DEL POST (tarea 3)
     }
 }
