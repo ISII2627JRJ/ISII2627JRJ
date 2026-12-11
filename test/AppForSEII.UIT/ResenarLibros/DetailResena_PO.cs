@@ -6,17 +6,23 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace AppForSEII.UIT.ResenarLibros {
-    public class DetailResena_PO : PageObject {
+namespace AppForSEII.UIT.ResenarLibros
+{
+    public class DetailResena_PO : PageObject
+    {
 
         private By _tituloResenaBy = By.Id("TituloResena");
         private By _errorsShownBy = By.Id("ErrorsShown");
 
-        public DetailResena_PO(IWebDriver driver, ITestOutputHelper output) : base(driver, output) {
+        public DetailResena_PO(IWebDriver driver, ITestOutputHelper output) : base(driver, output)
+        {
         }
 
-        public bool CheckDatosResena(string tituloResena, string nombre, string apellidos, string telefono) {
-            WaitForBeingVisible(_tituloResenaBy);
+        public bool CheckDatosResena(string tituloResena, string nombre, string apellidos, string telefono)
+        {
+            //esperamos a la tabla de datos de la reseña, que solo existe en la página de detalle
+            //(la página de crear la reseña también tiene un elemento con id="TituloResena")
+            WaitForBeingVisible(By.Id("DatosResena"));
             bool result = true;
             result = result && _driver.FindElement(_tituloResenaBy).Text.Contains(tituloResena);
             result = result && _driver.FindElement(By.Id("NombreApellidos")).Text.Contains($"{nombre} {apellidos}");
@@ -24,7 +30,8 @@ namespace AppForSEII.UIT.ResenarLibros {
             return result;
         }
 
-        public bool CheckDetalleResena(string tituloResena, string nombre, string apellidos, string telefono, DateTime fechaResena) {
+        public bool CheckDetalleResena(string tituloResena, string nombre, string apellidos, string telefono, DateTime fechaResena)
+        {
             bool result = CheckDatosResena(tituloResena, nombre, apellidos, telefono);
 
             //la fecha se muestra con el formato dd/MM/yyyy HH:mm
@@ -35,11 +42,13 @@ namespace AppForSEII.UIT.ResenarLibros {
             return result;
         }
 
-        public bool CheckListaLibros(List<string[]> expectedResenaItems) {
+        public bool CheckListaLibros(List<string[]> expectedResenaItems)
+        {
             return CheckBodyTable(expectedResenaItems, By.Id("LibrosResenados"));
         }
 
-        public bool CheckMensajeError(string expectedError) {
+        public bool CheckMensajeError(string expectedError)
+        {
             WaitForBeingVisible(_errorsShownBy);
             return _driver.FindElement(_errorsShownBy).Text.Contains(expectedError);
         }

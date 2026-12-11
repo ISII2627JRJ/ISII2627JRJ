@@ -49,12 +49,22 @@ namespace AppForSEII.UIT.ResenarLibros {
             foreach (var titulo in titulosLibros) {
                 By botonAnadir = By.Id($"libroAResenar_{titulo}");
                 WaitForBeingVisible(botonAnadir);
-                Reintentar(() => {
-                    //movemos la página para que el botón quede en el centro de la pantalla y nada lo tape
-                    ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});",
-                        _driver.FindElement(botonAnadir));
-                    _driver.FindElement(botonAnadir).Click();
-                });
+                                Reintentar(() => Pulsar(botonAnadir));
+                //esperamos medio segundo a que Blazor añada el libro a la lista antes de pulsar el siguiente
+                System.Threading.Thread.Sleep(500);
+            }
+        }
+        
+        //pulsa el elemento; si otro elemento lo tapa (ElementClickInterceptedException), lo pulsa con JavaScript
+        private void Pulsar(By elementoBy) {
+            IWebElement elemento = _driver.FindElement(elementoBy);
+            //movemos la página para que el elemento quede en el centro de la pantalla
+            ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});", elemento);
+            try {
+                elemento.Click();
+            }
+            catch (ElementClickInterceptedException) {
+                ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].click();", _driver.FindElement(elementoBy));
             }
         }
 
@@ -66,11 +76,7 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         public void HacerResena() {
             WaitForBeingClickable(_hacerResenaBy);
-            Reintentar(() => {
-                ((IJavaScriptExecutor)_driver).ExecuteScript("arguments[0].scrollIntoView({block: 'center'});",
-                    _hacerResenaButton());
-                _hacerResenaButton().Click();
-            });
+                        Reintentar(() => Pulsar(_hacerResenaBy));
         }
 
         public bool CheckListaLibros(List<string[]> expectedLibros) {
@@ -88,7 +94,9 @@ namespace AppForSEII.UIT.ResenarLibros {
         }
 
         public bool CheckSinLibrosSeleccionados() {
-            return ReintentarComprobacion(() => _driver.FindElement(_sinLibrosSeleccionadosBy).Displayed);
+                        //esperamos a que Blazor quite el libro de la lista y muestre el mensaje (máximo 30 segundos)
+            WaitForBeingVisible(_sinLibrosSeleccionadosBy);
+            return _driver.FindElement(_sinLibrosSeleccionadosBy).Displayed;
         }
 
         //espera a que el desplegable tenga la opción indicada
