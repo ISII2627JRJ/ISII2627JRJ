@@ -205,7 +205,7 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_Detalle_CompraExistente() {
+        public void UC1_23_Detalle_CompraExistente() {
             //Arrange
             var detailcompra = new DetailCompra_PO(_driver, _output);
             //compra 1 del SeedData: la hizo Peter con Visa, 2 x El Señor de los Anillos y 3 x Dune
@@ -225,7 +225,7 @@ namespace AppForSEII.UIT.ComprarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC1_Detalle_CompraNoExiste() {
+        public void UC1_24_Detalle_CompraNoExiste() {
             //Arrange
             var detailcompra = new DetailCompra_PO(_driver, _output);
             var expectedError = "Error! No existe una compra con id=99";
