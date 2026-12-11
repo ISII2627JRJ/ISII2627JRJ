@@ -81,8 +81,7 @@
                         <td>@libro.Titulo</td>
                         <td>@libro.Autor</td>
                         <td>@libro.PrecioReposicion €</td>
-                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="() => ActualizarCantidad(item)" min="2" class="form-control" id="@($"cantidad_{libro.Id}")" /></td>
-                        @*flujo alternativo 3: quitar un libro del carrito*@
+                        <td><InputNumber @bind-Value="item.Cantidad" @bind-Value:after="() => ActualizarCantidad(item)" class="form-control" id="@($"cantidad_{libro.Id}")" /></td>                        @*flujo alternativo 3: quitar un libro del carrito*@
                         <td><button type="button" class="btn-close" aria-label="Close" id="quitarLibro_@libro.Id" @onclick="@(() => QuitarLibro(libro))"></button></td>
                     </tr>
                 }

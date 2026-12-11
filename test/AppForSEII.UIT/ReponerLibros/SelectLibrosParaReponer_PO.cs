@@ -97,13 +97,28 @@ namespace AppForSEII.UIT.ReponerLibros {
             return ReintentarComprobacion(() => CheckBodyTable(expectedLibros, _tablaDeLibrosBy));
         }
 
-        public bool CheckReponerLibrosDesactivado() {
-            //devuelve true si el botón está desactivado
-            return ReintentarComprobacion(() => !(_reponerButton().Enabled));
+                public bool CheckReponerLibrosDesactivado() {
+            //esperamos hasta 10 segundos a que Blazor repinte la página y desactive el botón
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            try {
+                return wait.Until(d => !d.FindElement(_reponerButtonBy).Enabled);
+            }
+            catch (WebDriverTimeoutException) {
+                return false;
+            }
         }
 
         public bool CheckCarritoReposicion(string precio) {
-            return _mostrarCarritoButton().Text.Contains(precio);
+            //esperamos a que el carrito muestre exactamente ese precio (así "10 €" no cuenta como "0 €")
+            var wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
+            wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+            try {
+                return wait.Until(d => d.FindElement(_mostrarCarritoBy).Text.Contains($": {precio}"));
+            }
+            catch (WebDriverTimeoutException) {
+                return false;
+            }
         }
 
         public bool CheckMensajeNoHayLibros(string expectedMessage) {
