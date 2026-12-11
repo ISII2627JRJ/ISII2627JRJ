@@ -5,10 +5,13 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace AppForSEII.UIT.ResenarLibros {
-    public class UCResenarLibros_UIT : UC_UIT {
+namespace AppForSEII.UIT.ResenarLibros
+{
+    public class UCResenarLibros_UIT : UC_UIT
+    {
 
-        public UCResenarLibros_UIT(ITestOutputHelper output) : base(output) {
+        public UCResenarLibros_UIT(ITestOutputHelper output) : base(output)
+        {
             Initial_step_opening_the_web_page();
             selectlibros = new SelectLibrosParaResenar_PO(_driver, _output);
         }
@@ -38,11 +41,13 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         private SelectLibrosParaResenar_PO selectlibros;
 
-        private void Precondition_perform_login() {
+        private void Precondition_perform_login()
+        {
             Perform_login(email, password);
         }
 
-        private void InitialStepsForResenarLibros_UIT() {
+        private void InitialStepsForResenarLibros_UIT()
+        {
             Precondition_perform_login();
             //esperamos a que termine el login (que ya no estemos en la página de login)
             var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
@@ -56,7 +61,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
 
         //los libros se muestran ordenados por título
-        public static IEnumerable<object[]> TestCasesFor_UC4_1_2_3_FA0_filtrarLibros() {
+        public static IEnumerable<object[]> TestCasesFor_UC4_1_2_3_FA0_filtrarLibros()
+        {
             var allTests = new List<object[]> {
                 //UC4_1 filtrar por género
                 new object[] { "Terror", "", new List<string[]> {
@@ -82,7 +88,8 @@ namespace AppForSEII.UIT.ResenarLibros {
         [MemberData(nameof(TestCasesFor_UC4_1_2_3_FA0_filtrarLibros))]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC4_1_2_3_FA0_filtrarPorGeneroYTipoLibro(string filtroGenero, string filtroTipoLibro,
-            List<string[]> expectedLibros) {
+            List<string[]> expectedLibros)
+        {
             //Arrange
 
             //Act
@@ -96,7 +103,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_4_FA0_filtrarSinResultados() {
+        public void UC4_4_FA0_filtrarSinResultados()
+        {
             //Arrange
             var expectedMessage = "No hay libros que cumplan los filtros seleccionados.";
 
@@ -111,7 +119,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_5_FA1_HacerResenaNoDisponible() {
+        public void UC4_5_FA1_HacerResenaNoDisponible()
+        {
             //Arrange
 
             //Act
@@ -125,7 +134,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_6_FA1_SeleccionarYQuitarLibro() {
+        public void UC4_6_FA1_SeleccionarYQuitarLibro()
+        {
             //Arrange
 
             //Act
@@ -139,9 +149,10 @@ namespace AppForSEII.UIT.ResenarLibros {
             Assert.True(selectlibros.CheckSinLibrosSeleccionados(), "Error: la lista de libros a reseñar debería estar vacía");
             Assert.True(selectlibros.CheckHacerResenaDesactivado(), "El botón Hacer reseña debería estar desactivado");
         }
-        
+
         //abre directamente la página de detalle de una reseña (después de iniciar sesión)
-        private void InitialStepsForDetalleResena_UIT(int resenaId, string emailUsuario, string passwordUsuario) {
+        private void InitialStepsForDetalleResena_UIT(int resenaId, string emailUsuario, string passwordUsuario)
+        {
             Perform_login(emailUsuario, passwordUsuario);
             //esperamos a que termine el login (que ya no estemos en la página de login)
             var wait = new WebDriverWait(_driver, new TimeSpan(0, 0, 30));
@@ -153,7 +164,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_7_Detalle_ResenaExistente() {
+        public void UC4_7_Detalle_ResenaExistente()
+        {
             //Arrange
             var detailresena = new DetailResena_PO(_driver, _output);
             //reseña 1 del SeedData: la hizo Peter con El Señor de los Anillos (5) y Dune (4)
@@ -173,7 +185,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_8_Detalle_ResenaNoExiste() {
+        public void UC4_8_Detalle_ResenaNoExiste()
+        {
             //Arrange
             var detailresena = new DetailResena_PO(_driver, _output);
             var expectedError = "no existe una reseña con id=99";
@@ -187,7 +200,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_9_Detalle_ResenaDeOtroUsuario() {
+        public void UC4_9_Detalle_ResenaDeOtroUsuario()
+        {
             //Arrange
             var detailresena = new DetailResena_PO(_driver, _output);
             var expectedError = "Error! No tienes permiso para ver esta reseña";
@@ -200,11 +214,12 @@ namespace AppForSEII.UIT.ResenarLibros {
             Assert.True(detailresena.CheckMensajeError(expectedError), $"Error esperado: {expectedError}");
         }
 
-        
+
         private const string tituloResena = "Reseña: genial";
 
         //va hasta la página de crear la reseña con los libros indicados
-        private void IrACrearResena(List<string> titulos) {
+        private void IrACrearResena(List<string> titulos)
+        {
             InitialStepsForResenarLibros_UIT();
             selectlibros.FiltrarLibros("", "");
             selectlibros.SeleccionarLibros(titulos);
@@ -212,7 +227,8 @@ namespace AppForSEII.UIT.ResenarLibros {
         }
 
         //en el detalle, los libros reseñados salen ordenados por su Id (Dune antes que 1984)
-        public static IEnumerable<object[]> TestCasesFor_UC4_10_11_FlujoBasico() {
+        public static IEnumerable<object[]> TestCasesFor_UC4_10_11_FlujoBasico()
+        {
             var allTests = new List<object[]> {
                 //UC4_10 dos libros con descripción
                 new object[] { tituloResena,
@@ -235,7 +251,8 @@ namespace AppForSEII.UIT.ResenarLibros {
         [MemberData(nameof(TestCasesFor_UC4_10_11_FlujoBasico))]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC4_10_11_FlujoBasico(string titulo, List<string> libros, List<string> calificaciones,
-            List<string> descripciones, List<string[]> expectedResenaItems) {
+            List<string> descripciones, List<string[]> expectedResenaItems)
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
             var detailresena = new DetailResena_PO(_driver, _output);
@@ -247,7 +264,7 @@ namespace AppForSEII.UIT.ResenarLibros {
             for (int i = 0; i < libros.Count; i++)
                 createresena.ValorarLibro(libros[i], calificaciones[i], descripciones[i]);
             createresena.PulsarPublicarResena();
-            createresena.PressOkModalDialog();
+            createresena.ConfirmarPublicacion();
 
             //Assert
             Assert.True(detailresena.CheckDetalleResena(titulo, nombre, apellidos, telefono, DateTime.Now),
@@ -265,7 +282,8 @@ namespace AppForSEII.UIT.ResenarLibros {
         [InlineData(nombre, apellidos, direccion, telefono, "Corta", "The field TituloResena must be a string with a minimum length of 10 and a maximum length of 20.")]
         [Trait("LevelTesting", "Funcional Testing")]
         public void UC4_12_13_14_15_16_17_FA3_testingErrorsMandatorydata(string nombreCliente, string apellidosCliente,
-            string direccionCliente, string telefonoCliente, string titulo, string expectedMessageError) {
+            string direccionCliente, string telefonoCliente, string titulo, string expectedMessageError)
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
 
@@ -281,7 +299,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_18_FA3_TituloNoEmpiezaPorResena() {
+        public void UC4_18_FA3_TituloNoEmpiezaPorResena()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
             var expectedMessageError = "Error! El título de la reseña debe empezar por 'Reseña:'";
@@ -291,7 +310,7 @@ namespace AppForSEII.UIT.ResenarLibros {
             createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, "Mi gran reseña");
             createresena.ValorarLibro(libroTitulo1, "4", "");
             createresena.PulsarPublicarResena();
-            createresena.PressOkModalDialog();
+            createresena.ConfirmarPublicacion();
 
             //Assert
             Assert.True(createresena.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
@@ -299,7 +318,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_19_FA3_CalificacionNoIntroducida() {
+        public void UC4_19_FA3_CalificacionNoIntroducida()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
             var expectedMessageError = "Debes poner una calificación entre 1 y 5 a todos los libros";
@@ -316,7 +336,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_20_FA3_DescripcionDemasiadoCorta() {
+        public void UC4_20_FA3_DescripcionDemasiadoCorta()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
             var expectedMessageError = "La descripción debe tener entre 20 y 100 caracteres.";
@@ -326,7 +347,7 @@ namespace AppForSEII.UIT.ResenarLibros {
             createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, tituloResena);
             createresena.ValorarLibro(libroTitulo1, "4", "Bueno");
             createresena.PulsarPublicarResena();
-            createresena.PressOkModalDialog();
+            createresena.ConfirmarPublicacion();
 
             //Assert
             Assert.True(createresena.CheckMensajeError(expectedMessageError), $"Error esperado: {expectedMessageError}");
@@ -334,7 +355,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_21_FA2_QuitarUnLibroDeLaResena() {
+        public void UC4_21_FA2_QuitarUnLibroDeLaResena()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
 
@@ -350,7 +372,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_22_FA2_QuitarTodosLosLibrosDeLaResena() {
+        public void UC4_22_FA2_QuitarTodosLosLibrosDeLaResena()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
 
@@ -365,7 +388,8 @@ namespace AppForSEII.UIT.ResenarLibros {
 
         [Fact]
         [Trait("LevelTesting", "Funcional Testing")]
-        public void UC4_23_FA4_ModificarLibrosSeleccionados() {
+        public void UC4_23_FA4_ModificarLibrosSeleccionados()
+        {
             //Arrange
             var createresena = new CreateResena_PO(_driver, _output);
 
@@ -387,5 +411,5 @@ namespace AppForSEII.UIT.ResenarLibros {
             Assert.True(createresena.CheckListaResenaItems(expectedResenaItems), "Error: la lista de libros no es la esperada");
         }
     }
-    
+
 }
