@@ -436,6 +436,41 @@ namespace AppForSEII.UIT.ResenarLibros
             //Assert
             Assert.True(detailresena.CheckMensajeError(expectedError), $"Error esperado: {expectedError}");
         }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void TestExamen()
+        {
+            //Arrange
+            var createresena = new CreateResena_PO(_driver, _output);
+            var detailresena = new DetailResena_PO(_driver, _output);
+            var expectedResenaItems = new List<string[]> {
+                new string[] { libroTitulo1, libroEditorial1, bolsillo, "4 / 5", "Me ha encantado este libro" }, };
+
+            //Act
+            InitialStepsForResenarLibros_UIT();
+
+            selectlibros.FiltrarLibros("", tapaDura);
+            selectlibros.SeleccionarLibros(new List<string> { "El nombre del viento"});
+            selectlibros.FiltrarLibros("Ciencia Ficción", "");
+            selectlibros.SeleccionarLibros(new List<string> { "Dune"});
+            selectlibros.EliminarLibro("El nombre del viento");
+            selectlibros.HacerResena();
+            createresena.RellenarDatosResena(nombre, apellidos, direccion, telefono, tituloResena);
+            createresena.ValorarLibro(libroTitulo1, "4", "Me ha encantado este libro");
+            createresena.PulsarPublicarResena();
+            createresena.ConfirmarPublicacion();
+
+            //Assert
+            Assert.True(detailresena.CheckDetalleResena(tituloResena, nombre, apellidos, telefono, DateTime.Now),
+                "Error: el detalle de la reseña no es el esperado");
+
+            Assert.True(detailresena.CheckListaLibros(expectedResenaItems),
+                "Error: los libros reseñados no son los esperados");
+            
+
+            
+        }
     }
 
 }
