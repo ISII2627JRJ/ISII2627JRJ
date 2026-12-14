@@ -447,6 +447,45 @@ namespace AppForSEII.UIT.ComprarLibros {
             Assert.True(createcompra.CheckCantidad("1", libroTitulo2));
         }
 
+[Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UCExamen_BF_AF1_AF1_AF3() {
+            //Arrange
+
+            var createcompra = new CreateCompra_PO(_driver, _output);
+            var detailcompra = new DetailCompra_PO(_driver, _output);
+              var expectedCompraItems = new List<string[]> {
+                new string[] { libroTitulo2, libroGenero2, libroEditorial2, libroPrecio2 + " €", "2" },
+                };
+
+            //Act
+            InitialStepsForComprarLibros_UIT();
+            //1
+            selectlibros.FiltrarLibros(libroGenero1, "");
+            //2
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo1 });
+            //3
+            selectlibros.FiltrarLibros("", "25");
+            //4
+            selectlibros.SeleccionarLibros(new List<string> { libroTitulo2 });
+            //5
+            selectlibros.ModificarCarrito(libroTitulo1);
+            selectlibros.ComprarLibros();
+            createcompra.RellenarDatosCompra(nombre, apellidos, direccion, telefono, "GooglePay", "DTO10");
+            createcompra.IntroducirCantidad("2", libroTitulo2);
+            createcompra.PulsarConfirmarCompra();
+            createcompra.PressOkModalDialog();
+            
+             //Assert
+            Assert.True(detailcompra.CheckDetalleCompra(nombre, apellidos, direccion, telefono,"GooglePay"
+                , DateTime.Now, "DTO10", "37,8"),
+                "Error: el detalle de la compra no es el esperado");
+
+            Assert.True(detailcompra.CheckListaLibros(expectedCompraItems),
+                "Error: los libros comprados no son los esperados");
+
+           
+        }
 
     }
 }
