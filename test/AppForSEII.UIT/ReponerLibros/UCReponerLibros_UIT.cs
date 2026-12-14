@@ -371,5 +371,32 @@ namespace AppForSEII.UIT.ReponerLibros {
             Assert.True(crearreposicion.CheckCantidad("3", libroResplandor));
             Assert.True(crearreposicion.CheckCantidad("2", libroIt));
         }
+
+        [Fact]
+        [Trait("LevelTesting", "Funcional Testing")]
+        public void UC2_22_ExamenSprint3(){
+            var crearreposicion = new CrearReposicion_PO(_driver, _output);
+            var detailreposicion = new DetailReposicion_PO(_driver, _output);
+            var expectedLibros = new List<string[]>{
+            new string[] { libroSombra, "Carlos Ruiz Zafón", "3"}, };
+            try{
+            InitialStepsForReponerLibros_UIT();
+            selectlibros.FiltrarLibros(stephenKing, "");
+            selectlibros.SeleccionarLibros(new List<string> {libroResplandor});
+            selectlibros.FiltrarLibros("", "Misterio");
+            selectlibros.SeleccionarLibros(new List<string>{libroSombra});
+            selectlibros.ModificarCarrito(libroResplandor);
+            selectlibros.ReponerLibros();
+            crearreposicion.RellenarDatosReposicion(nombre, apellidos, telefono, "Visa", comentario);
+            crearreposicion.IntroducirCantidad("3", libroSombra);
+            crearreposicion.PulsarReponer();
+            crearreposicion.PressOkModalDialog();
+
+            Assert.True(detailreposicion.CheckDetalleReposicion(nombre, apellidos, telefono, "Visa",
+            DateTime.Now, comentario, "39 €"), "Error: el detalle de la reposición no es el esperado");
+            Assert.True(detailreposicion.CheckListaLibros(expectedLibros), "Error: los libros repuestos no son los esperados");
+            }finally{
+            RestaurarLibrosSinStock();}   
+        }
     }
 }
