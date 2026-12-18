@@ -52,27 +52,29 @@ namespace AppForSEII.UT.ReposicionesController_test
             librosNulos.Libros = null!;
 
             var usuarioNoExiste = CrearDTO("noexiste@uclm.es", "Visa", null,
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3) });
 
             var comentarioCorto = CrearDTO("elena@uclm.es", "Visa", "Muy corto",
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3) });
 
             var comentarioLargo = CrearDTO("elena@uclm.es", "Visa", new string('a', 101),
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3) });
 
             var metodoPagoMal = CrearDTO("elena@uclm.es", "Bizum", null,
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3) });
 
             var libroNoExiste = CrearDTO("elena@uclm.es", "Visa", null,
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(99, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(99, 3) });
 
             var cantidadUno = CrearDTO("elena@uclm.es", "Visa", null,
                 new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 1) });
 
             var libroRepetido = CrearDTO("elena@uclm.es", "Visa", null,
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2), Item(1, 3) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3), Item(1, 3) });
             var metodoPagoNulo = CrearDTO("elena@uclm.es", "Visa", null,
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3) });
+            var reposicionPar = CrearDTO("elena@uclm.es", "Visa", null,
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 4) });
             metodoPagoNulo.MetodoPago = null!;
 
             var allTests = new List<object[]>
@@ -86,7 +88,9 @@ namespace AppForSEII.UT.ReposicionesController_test
                 new object[] { libroNoExiste, "El libro con id 99 no existe." },
                 new object[] { cantidadUno, "La cantidad de 'El Resplandor' debe ser mayor que 1." },
                 new object[] { libroRepetido, "El libro 'El Resplandor' está repetido." },
-                new object[] { metodoPagoNulo, "El método de pago debe ser Visa, GooglePay o PayPal." }            };
+                new object[] { metodoPagoNulo, "El método de pago debe ser Visa, GooglePay o PayPal." },
+                new object[] { reposicionPar, "¡Error! no se puede reponer un número par de libros" }  
+            };
             return allTests;
         }
 
@@ -127,13 +131,13 @@ namespace AppForSEII.UT.ReposicionesController_test
 
             // 2 "El Resplandor" (2*16) + 3 "It" (3*18) = 86
             var reposicionForCreate = CrearDTO("elena@uclm.es", metodoPago, "Reposición urgente de libros sin stock",
-                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 2), Item(2, 3) });
+                new List<ReposicionForCreateDTO.ItemDTO>() { Item(1, 3), Item(2, 3) });
 
             var expectedReposicion = new ReposicionDetailDTO(1, "Elena", "Navarro Martínez", "678371248",
-                DateTime.Now, 86.00, metodoPagoEsperado, "Reposición urgente de libros sin stock",
+                DateTime.Now, 102.00, metodoPagoEsperado, "Reposición urgente de libros sin stock",
                 new List<ReposicionItemDTO>()
                 {
-                    new ReposicionItemDTO(1, "El Resplandor", "Stephen King", 2),
+                    new ReposicionItemDTO(1, "El Resplandor", "Stephen King", 3),
                     new ReposicionItemDTO(2, "It", "Stephen King", 3)
                 });
 
@@ -150,8 +154,11 @@ namespace AppForSEII.UT.ReposicionesController_test
 
             // Se ha guardado la reposición y se ha sumado el stock: 0 + 2 y 0 + 3
             Assert.Single(_context.Reposiciones);
-            Assert.Equal(2, _context.Libros.First(l => l.Id == 1).Stock);
+            Assert.Equal(3, _context.Libros.First(l => l.Id == 1).Stock);
             Assert.Equal(3, _context.Libros.First(l => l.Id == 2).Stock);
         }
+
+
+
     }
 }
