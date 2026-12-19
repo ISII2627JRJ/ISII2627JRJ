@@ -138,6 +138,8 @@ namespace AppForSEII.API.Controllers
                     ModelState.AddModelError("Libros", $"La cantidad de '{libro.Titulo}' debe ser mayor que 1.");
                 else if (reposicion.ReposicionItems.Any(ri => ri.LibroId == libro.Id))
                     ModelState.AddModelError("Libros", $"El libro '{libro.Titulo}' está repetido.");
+                else if (item.Cantidad % 2==0)
+                    ModelState.AddModelError("Libros", $"¡Error! no se puede reponer un número par de libros");
                 else
                 {
                     reposicion.ReposicionItems.Add(new ReposicionItem(0, item.Cantidad, libro.Id, reposicion.Id));
